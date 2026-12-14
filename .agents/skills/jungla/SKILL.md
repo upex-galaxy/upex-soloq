@@ -93,8 +93,10 @@ Small things you do yourself in `JUNGLA_REPO`: one or two files, a Jira transiti
 | `references/missions.md` | the proactive missions and recurring duties (initial backlog) |
 | `references/bridge.md` | your side of the tutor bridge |
 | `references/delegation.md` | the default executor: OpenCode free/cheap worker in an isolated worktree |
+| `references/cloud-delegation.md` | Antigravity Remote (`agy --remote-agent`) cloud worker delegation and devbox probe notes |
 | `references/owner-requests.md` | asking the owners for a decision or an action through the Aurora bot |
 | `references/learnings.md` | the live-skill log |
+| `scripts/cloud-worker.sh` | cloud-delegation wrapper (`agy --remote-agent`, `--dry-run`, `claude-cloud` fallback) |
 | `scripts/wait-jungla.sh` | the watcher (zero tokens); `--probe` prints the gank JQL and counts |
 | `scripts/bridge.sh` | write `answer` / `review-request` / `announce`, close an inbox file |
 | `scripts/slack.sh` | resolve the channel, post as the Aurora bot |

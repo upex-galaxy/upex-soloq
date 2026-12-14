@@ -1,44 +1,9 @@
 ---
 id: harnesses
-title: 'Multi-harness: one source, every harness'
-load_when: 'editing a harness surface (CLAUDE.md shim, .claude/skills alias, hooks, MCP configs, .pi/), which harnesses a project uses (harnesses:), the updater (bun sync, --adopt), the husky gates, the project.yaml schema, or any cli/ code'
-triggers:
-  [
-    "\\bharness",
-    "\\bhooks?\\b",
-    "\\.mcp\\.json",
-    "\\bopencode\\b",
-    "\\bcodex\\b",
-    "\\.pi/",
-    "\\bpi\\s+(?:adapter|extensions?|mcp|workers?|trust)\\b",
-    "\\b(?:works?|runs?|running)\\s+(?:\\w+\\s+)?(?:in|on)\\s+pi\\b",
-    'agents:compat',
-    "\\bupdater\\b",
-    "bun sync\\b",
-    '--adopt',
-    "\\bhusky\\b",
-    "project\\.schema",
-    'agents:schema',
-    'harness:env',
-    "CLAUDE\\.md",
-    "\\.claude/",
-    "AGENTS\\.md",
-    "\\b(?:instructions?|router)\\b.*\\b(?:sections?|triggers?|rows?)\\b",
-  ]
-paths:
-  [
-    '.claude/',
-    '.codex/',
-    '.opencode/',
-    '.pi/',
-    '.husky/',
-    '.mcp.json',
-    'opencode.jsonc',
-    'cli/',
-    '.agents/hooks/',
-    '.agents/project.schema.yaml',
-    '.agents/instructions/',
-  ]
+title: "Multi-harness: one source, every harness"
+load_when: "editing a harness surface (CLAUDE.md shim, .claude/skills alias, hooks, MCP configs, .pi/), which harnesses a project uses (harnesses:), the updater (bun sync, --adopt), the husky gates, the project.yaml schema, or any cli/ code"
+triggers: ["\\bharness", "\\bhooks?\\b", "\\.mcp\\.json", "\\bopencode\\b", "\\bcodex\\b", "\\.pi/", "\\bpi\\s+(?:adapter|extensions?|mcp|workers?|trust)\\b", "\\b(?:works?|runs?|running)\\s+(?:\\w+\\s+)?(?:in|on)\\s+pi\\b", "agents:compat", "\\bupdater\\b", "bun sync\\b", "--adopt", "\\bhusky\\b", "project\\.schema", "agents:schema", "harness:env", "CLAUDE\\.md", "\\.claude/", "AGENTS\\.md", "\\b(?:instructions?|router)\\b.*\\b(?:sections?|triggers?|rows?)\\b"]
+paths: [".claude/", ".codex/", ".opencode/", ".pi/", ".husky/", ".mcp.json", "opencode.jsonc", "cli/", ".agents/hooks/", ".agents/project.schema.yaml", ".agents/instructions/"]
 ---
 
 # Multi-harness: one source, every harness
@@ -53,14 +18,14 @@ paths:
 
 OpenCode and Codex load `AGENTS.md` natively. Claude Code loads `CLAUDE.md`, which is exactly `@AGENTS.md` plus one newline: a documented import, not a symlink, so it survives a Windows checkout. NEVER write operational prose into `CLAUDE.md` (Critical Rule #15). That is structural drift, and `agents:compat:check` fails on it. Every edit to `AGENTS.md`, a section, the router or a `triggers:` list follows `agentic-dev-core/references/instructions-doctrine.md`: it places each sentence, then gives the procedure that closes with `bun run instructions:check` (ADR-0014).
 
-| Surface              | Claude Code                                                                 | OpenCode                                    | Codex CLI + Desktop                                      | Pi                                  |
-| -------------------- | --------------------------------------------------------------------------- | ------------------------------------------- | -------------------------------------------------------- | ----------------------------------- |
-| Instructions         | `CLAUDE.md` → `@AGENTS.md` **[generated shim]**                             | `AGENTS.md` (native)                        | `AGENTS.md` (native)                                     | `AGENTS.md` (native)                |
-| Instruction sections | `.agents/instructions/` (on demand, via the L0 router)                      | `.agents/instructions/` (on demand)         | `.agents/instructions/` (on demand)                      | `.agents/instructions/` (on demand) |
-| Skills               | `.claude/skills` **[generated alias]**                                      | `.agents/skills/` (native)                  | `.agents/skills/` (native)                               | `.agents/skills/` (native)          |
-| Commands             | none: `/<skill> <mode>` (the skill slash, through `.claude/skills`)         | none: name the skill and mode in prose      | none: name the skill and mode in prose                   | none: `/skill:<name> <mode>`        |
-| Hook                 | `.claude/settings.json` → `UserPromptSubmit`, `SessionStart`, `PostToolUse` | `.opencode/plugins/personality-reinject.js` | `.codex/hooks.json` → `UserPromptSubmit`, `SessionStart` | `.pi/extensions/agentic-dev.js`     |
-| MCP                  | `.mcp.json`                                                                 | `opencode.jsonc`                            | `.codex/config.toml`                                     | `.pi/mcp.json`                      |
+| Surface | Claude Code | OpenCode | Codex CLI + Desktop | Pi |
+|---|---|---|---|---|
+| Instructions | `CLAUDE.md` → `@AGENTS.md` **[generated shim]** | `AGENTS.md` (native) | `AGENTS.md` (native) | `AGENTS.md` (native) |
+| Instruction sections | `.agents/instructions/` (on demand, via the L0 router) | `.agents/instructions/` (on demand) | `.agents/instructions/` (on demand) | `.agents/instructions/` (on demand) |
+| Skills | `.claude/skills` **[generated alias]** | `.agents/skills/` (native) | `.agents/skills/` (native) | `.agents/skills/` (native) |
+| Commands | none: `/<skill> <mode>` (the skill slash, through `.claude/skills`) | none: name the skill and mode in prose | none: name the skill and mode in prose | none: `/skill:<name> <mode>` |
+| Hook | `.claude/settings.json` → `UserPromptSubmit`, `SessionStart`, `PostToolUse` | `.opencode/plugins/personality-reinject.js` | `.codex/hooks.json` → `UserPromptSubmit`, `SessionStart` | `.pi/extensions/agentic-dev.js` |
+| MCP | `.mcp.json` | `opencode.jsonc` | `.codex/config.toml` | `.pi/mcp.json` |
 
 ### Which harnesses are checked
 
@@ -78,10 +43,10 @@ A project that runs on one or two harnesses deletes the others' files, and every
 
 Bold `[generated]` cells in the table above are output. Hand-editing one is drift: NEVER hand-edit a generated surface, and never commit `.claude/skills`, which is gitignored (Critical Rule #15). The schema's comments are the one hand-edited part of a generated artifact. Edit the source, then regenerate:
 
-| Generated artifact                                                                                                                                                                                                               | Its source                      | Regenerate              |
-| -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------- | ----------------------- |
-| `CLAUDE.md` (one-line `@AGENTS.md` shim, never prose)                                                                                                                                                                            | `AGENTS.md`                     | `bun run agents:compat` |
-| `.claude/skills` (POSIX symlink / Windows junction, gitignored, never hand-edited)                                                                                                                                               | `.agents/skills/`               | `bun run agents:compat` |
+| Generated artifact | Its source | Regenerate |
+|---|---|---|
+| `CLAUDE.md` (one-line `@AGENTS.md` shim, never prose) | `AGENTS.md` | `bun run agents:compat` |
+| `.claude/skills` (POSIX symlink / Windows junction, gitignored, never hand-edited) | `.agents/skills/` | `bun run agents:compat` |
 | `.agents/project.schema.yaml` (the documented TEMPLATE a project's own yaml is compared against and a new project is seeded from; comments hand-written, VALUES synced from the yaml in the boilerplate only; SYNCED downstream) | `.agents/project.yaml` (values) | `bun run agents:schema` |
 
 `bun run agents:compat:check` validates the contract for the harnesses in use: shim bytes, alias target, no command named like a skill, hook adapters, MCP parity, that `eslint.config.js` wires every block `eslint.config.base.js` exports, and that `.oxlintrc.json` extends `.oxlintrc.base.json`.

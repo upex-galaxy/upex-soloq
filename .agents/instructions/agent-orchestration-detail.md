@@ -1,18 +1,8 @@
 ---
 id: orchestration-detail
-title: 'Orchestration detail'
-load_when: 'planning a dispatch beyond one subagent, running a fleet or a supervised worker, choosing an execution pattern, designing a gate, or handling auth material a subagent writes to disk'
-triggers:
-  [
-    'subagent',
-    "\\bfleet\\b",
-    "\\bworkers?\\b",
-    'orchestrat',
-    "\\bdispatch",
-    'briefing',
-    "\\bgates?\\b",
-    'parallel',
-  ]
+title: "Orchestration detail"
+load_when: "planning a dispatch beyond one subagent, running a fleet or a supervised worker, choosing an execution pattern, designing a gate, or handling auth material a subagent writes to disk"
+triggers: ["subagent", "\\bfleet\\b", "\\bworkers?\\b", "orchestrat", "\\bdispatch", "briefing", "\\bgates?\\b", "parallel"]
 paths: []
 ---
 
@@ -28,24 +18,24 @@ The core of orchestration mode (main thread against subagents, the 7-component b
 
 The one-shot subagent is the default executor, and nothing below changes that. The second executor is optional: the supervised worker, a persistent agent session coordinated through the user-level skill `/agent-orchestration` over a conductor and worker mailbox. It needs the orchestration binary and a reachable runtime. When either is missing the repo says nothing about it, and the work runs on subagents plus the `launch.txt` lines a human pastes. So a workflow skill never names the worker to the user when the gate fails.
 
-|               | One-shot subagent (default)                 | Supervised worker (optional)                                                         |
-| ------------- | ------------------------------------------- | ------------------------------------------------------------------------------------ |
-| Lifetime      | inside the turn                             | until it is explicitly closed                                                        |
-| Context       | lost when it reports                        | persists; you keep talking to it                                                     |
-| Communication | none until it finishes                      | ask, reply and send at any moment, both ways                                         |
-| Git           | the orchestrator's index                    | its own worktree and branch, one story per worker                                    |
-| Best for      | reading, mapping, verifying; one-shot tasks | a whole story through Stages 1 to 3 to an open PR, work the owner wants to step into |
+| | One-shot subagent (default) | Supervised worker (optional) |
+|---|---|---|
+| Lifetime | inside the turn | until it is explicitly closed |
+| Context | lost when it reports | persists; you keep talking to it |
+| Communication | none until it finishes | ask, reply and send at any moment, both ways |
+| Git | the orchestrator's index | its own worktree and branch, one story per worker |
+| Best for | reading, mapping, verifying; one-shot tasks | a whole story through Stages 1 to 3 to an open PR, work the owner wants to step into |
 
 The conductor keeps its own reads and verifications on subagents, and keeps every shared-state write (merge, staging deploy, shared-DB migration, sprint report) for itself. A supervised worker earns its cost when the unit of work is a whole scope (one story, one module) that writes and integrates by itself. Doctrine: `agentic-dev-core/references/orchestration-doctrine.md`; transport: `/agent-orchestration`, with this repo's half in `agentic-dev-core/references/fleet-launch-seam.md`, `fleet-provisioning.md` and `fleet-project-profile.md`; the story fleet: `/sprint-development` fleet mode.
 
 ### Execution patterns
 
-| Pattern    | When              | Example                                   |
-| ---------- | ----------------- | ----------------------------------------- |
-| Parallel   | Independent tasks | Read 3 context files at once              |
-| Sequential | Dependent tasks   | Plan, code, test                          |
-| Background | Long-running      | Test suite while planning the next ticket |
-| Single     | Simple task       | One file edit plus verification           |
+| Pattern | When | Example |
+|---|---|---|
+| Parallel | Independent tasks | Read 3 context files at once |
+| Sequential | Dependent tasks | Plan, code, test |
+| Background | Long-running | Test suite while planning the next ticket |
+| Single | Simple task | One file edit plus verification |
 
 ### Ephemeral-artifact contract (secret hygiene)
 

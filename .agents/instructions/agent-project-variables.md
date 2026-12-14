@@ -1,22 +1,9 @@
 ---
 id: project-variables
-title: 'Project variables'
-load_when: 'a skill reads a {{VAR}} or <<VAR>>, an environment URL or the active env is needed, .agents/project.yaml is read or edited, or the Atlassian host is resolved'
-triggers:
-  [
-    "\\{\\{",
-    '<<[A-Z_]+>>',
-    "project\\.yaml",
-    "\\benvironments?\\b",
-    "\\burls?\\b",
-    "\\bdeploy",
-    'default_env',
-    "\\b(?:staging|production|prod)\\s+(?:url|env|environment|db|database|domain)",
-    'atlassian',
-    'jira url',
-    'vars:check',
-  ]
-paths: ['.agents/project.yaml', '.agents/README.md', '.env.example']
+title: "Project variables"
+load_when: "a skill reads a {{VAR}} or <<VAR>>, an environment URL or the active env is needed, .agents/project.yaml is read or edited, or the Atlassian host is resolved"
+triggers: ["\\{\\{", "<<[A-Z_]+>>", "project\\.yaml", "\\benvironments?\\b", "\\burls?\\b", "\\bdeploy", "default_env", "\\b(?:staging|production|prod)\\s+(?:url|env|environment|db|database|domain)", "atlassian", "jira url", "vars:check"]
+paths: [".agents/project.yaml", ".agents/README.md", ".env.example"]
 ---
 
 # Project variables

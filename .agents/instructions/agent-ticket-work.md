@@ -1,17 +1,8 @@
 ---
 id: ticket-work
-title: 'AI behavior during development'
-load_when: 'implementing, explaining or fixing a story or a bug, reporting a defect, or choosing the environment to work against'
-triggers:
-  [
-    "\\bstory\\b",
-    "\\bticket",
-    "\\bbug\\b",
-    'defect',
-    'implement',
-    "\\b[A-Z][A-Z0-9]+-\\d+\\b",
-    "\\bsprint",
-  ]
+title: "AI behavior during development"
+load_when: "implementing, explaining or fixing a story or a bug, reporting a defect, or choosing the environment to work against"
+triggers: ["\\bstory\\b", "\\bticket", "\\bbug\\b", "defect", "implement", "\\b[A-Z][A-Z0-9]+-\\d+\\b", "\\bsprint"]
 paths: []
 ---
 

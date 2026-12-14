@@ -1,21 +1,9 @@
 ---
 id: git
-title: 'Git workflow and strategy'
-load_when: 'any git, branch, commit, push, pull request, merge, rebase or conflict intent'
-triggers:
-  [
-    "\\bgit\\b",
-    "\\bcommit",
-    "\\bpush",
-    "\\bPRs?\\b",
-    "\\bamend",
-    'pull request',
-    "\\bbranch",
-    "\\bmerge",
-    "\\brebase",
-    "\\bconflict",
-  ]
-paths: ['.husky/', '.github/']
+title: "Git workflow and strategy"
+load_when: "any git, branch, commit, push, pull request, merge, rebase or conflict intent"
+triggers: ["\\bgit\\b", "\\bcommit", "\\bpush", "\\bPRs?\\b", "\\bamend", "pull request", "\\bbranch", "\\bmerge", "\\brebase", "\\bconflict"]
+paths: [".husky/", ".github/"]
 ---
 
 # Git workflow and strategy
@@ -30,12 +18,12 @@ The active strategy and branch policy are the `git_strategy:` block in `.agents/
 
 Branch names come from `git_strategy.branches`; `main` and `staging` are the conventional names.
 
-| Branch    | Role                                                                                                                                                                                                                         |
-| --------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `main`    | Production, whatever `git_strategy.branches.production` names. PRs merge into it from the integration branch or from `feat/*` once their evidence passes, as `git_strategy.policy.merge_mode` says.                          |
+| Branch | Role |
+|---|---|
+| `main` | Production, whatever `git_strategy.branches.production` names. PRs merge into it from the integration branch or from `feat/*` once their evidence passes, as `git_strategy.policy.merge_mode` says. |
 | `staging` | The integration branch for AI commits and pre-release validation, whatever `git_strategy.branches.integration` names (`develop`, `dev` and so on). It exists only when the strategy names one; under `solo-main` it is null. |
-| `feat/*`  | Task-specific, named `feat/TICKET-ID-desc` (prefix table: `/git-flow-master` §3.1).                                                                                                                                          |
-| `fix/*`   | Bug fixes, named `fix/TICKET-ID-desc`.                                                                                                                                                                                       |
+| `feat/*` | Task-specific, named `feat/TICKET-ID-desc` (prefix table: `/git-flow-master` §3.1). |
+| `fix/*` | Bug fixes, named `fix/TICKET-ID-desc`. |
 
 Commit rules:
 

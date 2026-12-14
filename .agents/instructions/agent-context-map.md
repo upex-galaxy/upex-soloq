@@ -1,25 +1,9 @@
 ---
 id: context-map
-title: 'Context loading map: task to what to load'
-load_when: 'starting a task and deciding which skill to load and which context to read, or locating a key path (business maps, ADRs, design plan, roadmaps, PBI tree)'
-triggers:
-  [
-    "\\bonboard",
-    "\\bPRD\\b",
-    "\\bSRS\\b",
-    'design system',
-    'mockup',
-    'scaffold',
-    "\\badopt",
-    'testability',
-    "\\bepic\\b",
-    'backlog',
-    'roadmap',
-    "\\bADR\\b",
-    'business[- ](?:data |feature |api )?maps?',
-    'glossary',
-  ]
-paths: ['.context/']
+title: "Context loading map: task to what to load"
+load_when: "starting a task and deciding which skill to load and which context to read, or locating a key path (business maps, ADRs, design plan, roadmaps, PBI tree)"
+triggers: ["\\bonboard", "\\bPRD\\b", "\\bSRS\\b", "design system", "mockup", "scaffold", "\\badopt", "testability", "\\bepic\\b", "backlog", "roadmap", "\\bADR\\b", "business[- ](?:data |feature |api )?maps?", "glossary"]
+paths: [".context/"]
 ---
 
 # Context loading map: task to what to load
@@ -34,52 +18,52 @@ Before answering a task, name its type, load the matching skill, then read the c
 
 When the request is a goal and not yet a skill name, pick by intent. The skill's own `SKILL.md` is the authority on what it does; this list only points.
 
-| You want to                                                                                       | Start with                                              |
-| ------------------------------------------------------------------------------------------------- | ------------------------------------------------------- |
-| Learn the repo, or you are lost                                                                   | `/agentic-dev-onboard`                                  |
-| Define the product (PRD, SRS, discovery), or document an existing app                             | `/project-foundation`                                   |
-| Define the design system, or design one screen                                                    | `/design-system`                                        |
-| Scaffold the backend, frontend, auth and env of a new app                                         | `/project-bootstrap`                                    |
-| Bring an existing app under this setup after the `--adopt` install                                | `/project-adoption`                                     |
-| Seed a backlog, refine stories and ACs, write the sprint report                                   | `/product-management`                                   |
-| Build a story from plan to production                                                             | `/sprint-development`                                   |
-| Write a unit test, or drive a change test-first                                                   | `/unit-testing`                                         |
-| Deliver work on a schedule with nobody at the keyboard                                            | `/autonomous-delivery`                                  |
-| Give QA a testability page and credentials                                                        | `/testability-guide`                                    |
-| Refresh the business maps, the master plan or the dev roadmap                                     | `/project-context`                                      |
-| Fan work out to several sessions                                                                  | `/agent-orchestration`                                  |
-| Branch, commit, push or open a PR                                                                 | `/git-flow-master`                                      |
-| Create an issue, move a card, set up the GitHub Project or a release milestone (tracker `github`) | `/github-projects`                                      |
-| Review someone's PR                                                                               | `/pr-review-lead`                                       |
-| Reconcile Jira Components, or repoint the Jira host                                               | `/jira-administration`                                  |
-| Continue in a fresh session                                                                       | `/session-handoff`                                      |
-| Change the agent instructions                                                                     | `agentic-dev-core` reference `instructions-doctrine.md` |
+| You want to | Start with |
+|---|---|
+| Learn the repo, or you are lost | `/agentic-dev-onboard` |
+| Define the product (PRD, SRS, discovery), or document an existing app | `/project-foundation` |
+| Define the design system, or design one screen | `/design-system` |
+| Scaffold the backend, frontend, auth and env of a new app | `/project-bootstrap` |
+| Bring an existing app under this setup after the `--adopt` install | `/project-adoption` |
+| Seed a backlog, refine stories and ACs, write the sprint report | `/product-management` |
+| Build a story from plan to production | `/sprint-development` |
+| Write a unit test, or drive a change test-first | `/unit-testing` |
+| Deliver work on a schedule with nobody at the keyboard | `/autonomous-delivery` |
+| Give QA a testability page and credentials | `/testability-guide` |
+| Refresh the business maps, the master plan or the dev roadmap | `/project-context` |
+| Fan work out to several sessions | `/agent-orchestration` |
+| Branch, commit, push or open a PR | `/git-flow-master` |
+| Create an issue, move a card, set up the GitHub Project or a release milestone (tracker `github`) | `/github-projects` |
+| Review someone's PR | `/pr-review-lead` |
+| Reconcile Jira Components, or repoint the Jira host | `/jira-administration` |
+| Continue in a fresh session | `/session-handoff` |
+| Change the agent instructions | `agentic-dev-core` reference `instructions-doctrine.md` |
 
 ### Full map
 
-| Task                                                              | Trigger phrase                                                                                                                    | Load skill                                                                                     | Read context                                                                                                                                                                                                    | Primary tool                                                                     |
-| ----------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------- |
-| First-time orientation                                            | "onboard me", "first time using this"                                                                                             | `/agentic-dev-onboard`                                                                         | (the skill loads its own context)                                                                                                                                                                               | -                                                                                |
-| Foundational definition (PRD, SRS, discovery)                     | "define the PRD", "ideate a new product", "document the existing app"                                                             | `/project-foundation`                                                                          | `business/`, `PRD/`, `SRS/`                                                                                                                                                                                     | Read + Write                                                                     |
-| Design system (DESIGN.md)                                         | "define the design system", "rebrand the project", "extract the design system from the code"                                      | `/design-system`                                                                               | `business/business-model.md`, `PRD/`                                                                                                                                                                            | Write                                                                            |
-| Screen design for one story (mockup)                              | "there is no mockup for this story", "design this screen"                                                                         | `/design-system` (screen phase)                                                                | `DESIGN.md`, `design/master-design-plan.md` §2, §4, §8                                                                                                                                                          | Open Design / Claude Design                                                      |
-| Infra scaffolding (backend, frontend)                             | "scaffold the project", "set up the API routes"                                                                                   | `/project-bootstrap` (base phases are greenfield only; add-ons read `stack:`)                  | `bun run bootstrap:guard` verdict, `SRS/architecture-specs.md`, `DESIGN.md`                                                                                                                                     | Code edit                                                                        |
-| Adopt an existing app (after the `--adopt` install)               | "adopt this app", "the adoption is installed", "adoption drift check"                                                             | `/project-adoption` (`adopt`, `check`)                                                         | `.template/installer.lock.json`, `.agents/project.yaml` `stack:`, the adoption parity rows                                                                                                                      | Read + `bun run agents:setup --stack`                                            |
-| QA testability page and credentials artifact                      | "create the QA guide page", "credentials for testing", "update the /qa page"                                                      | `/testability-guide`                                                                           | the `/qa` page snapshot under `stack.app_root` (route per `stack.framework`), `.agents/project.yaml` `stack:`, `.mcp.json`                                                                                      | Read + Write + `[ISSUE_TRACKER_TOOL]`                                            |
-| Backlog or story refinement                                       | "create an epic", "refine the acceptance criteria"                                                                                | `/product-management`                                                                          | `.context/PBI/epic-tree.md`, `PRD/`, `business/domain-glossary.md`                                                                                                                                              | `[ISSUE_TRACKER_TOOL]`                                                           |
-| Sprint-development ticket                                         | "implement this story", "work on UPEX-XXX"                                                                                        | `/sprint-development`                                                                          | `.context/PBI/epics/EPIC-*/stories/STORY-*/` (jira) or `<trail.dir>/<KEY>-<slug>/` (github, none), `business/domain-glossary.md`, `DESIGN.md` and `.context/design/master-design-plan.md` (UI stories: Rule 14) | `[ISSUE_TRACKER_TOOL]` + `[AUTOMATION_TOOL]`                                     |
-| Orchestrate several sessions (fleet of workers)                   | "orchestrate", "fleet", "one session per story", "parallelize the sprint", "resume the run", "talk to the worker"                 | `/agent-orchestration`                                                                         | `.agents/project.yaml` `orchestration:` block (defaults); `agentic-dev-core/references/fleet-project-profile.md` (this repo's half); the skill loads its own references                                         | `[ORCHESTRATION_TOOL]` (gate: binary plus reachable runtime; silent when absent) |
-| TDD slice or unit tests                                           | "write unit tests", "TDD this function"                                                                                           | `/unit-testing`                                                                                | the function under test, existing tests                                                                                                                                                                         | Code edit                                                                        |
-| Sync AI memory, docs drift                                        | "sync memory", "sync docs", `sync-ai-memory`                                                                                      | `agentic-dev-core` reference `docs-follow-through.md`                                          | `README.md`, `AGENTS.md`, `.context/`, `package.json`                                                                                                                                                           | Edit + `bun run docs:check`                                                      |
-| Edit the agent instructions (L0, a section, the router, triggers) | "edit AGENTS.md", "add a rule", "where does this rule go", "tune the triggers", "new instruction section", "measure route recall" | `agentic-dev-core` reference `instructions-doctrine.md`                                        | `.agents/instructions/README.md`, the section that owns the topic, `cli/lib/fixtures/instruction-router-eval.json`                                                                                              | Edit + `bun run instructions:check` (`bun run instructions:audit` to measure)    |
-| Business map refresh                                              | "refresh the data map", `business-*-map`                                                                                          | `/project-context` (`data`, `features`, `api`)                                                 | the Supabase schema, backend code, PRD, the map via `bun run context:map <skill> --list`                                                                                                                        | Read + Write                                                                     |
-| Read a business map                                               | "how is X stored", "which route does Y", "where does this story fit", "open the map"                                              | `business-data-context`, `business-feature-context`, `business-api-context` (loaded by aspect) | `bun run context:map <skill>` (`--section <id>`, `--open` for a human)                                                                                                                                          | `bun run context:map`                                                            |
-| Git or PR work                                                    | any git intent                                                                                                                    | `/git-flow-master` (loads by meaning)                                                          | `git status`, `git log`                                                                                                                                                                                         | `git` + `gh`                                                                     |
-| Deliver on evidence, or wait on a PR until it merges              | "push on evidence", "merge when green", "watch the PR until it merges", "does this need a person to approve"                      | `edd` (loads by meaning)                                                                       | `.agents/project.yaml` `evidence:` and `git_strategy.policy`; the skill's `references/`                                                                                                                         | `gh` + the bundled PR watcher                                                    |
-| Browser action                                                    | "screenshot", "trace", "record"                                                                                                   | `/playwright-cli`                                                                              | -                                                                                                                                                                                                               | Playwright CLI                                                                   |
-| Jira operation                                                    | "Jira issue", "transition the story"                                                                                              | `/acli`                                                                                        | `.agents/jira-required.yaml`, `.agents/jira-fields.json`                                                                                                                                                        | CLI                                                                              |
-| GitHub issue or board operation                                   | "create an issue", "move the card", "bootstrap the project", "define a release", "which milestone"                                | `/github-projects`                                                                             | `issue_tracker.github` in `.agents/project.yaml`, `.context/releases/`                                                                                                                                          | `gh` + `bun run github:project:bootstrap`, `bun run github:releases:sync`        |
-| Jira admin (components, instance move)                            | "sync jira components", "the Jira URL changed", "repoint jira"                                                                    | `/jira-administration` (one mode per run)                                                      | `.agents/project.yaml`, `.agents/jira-required.yaml`, `.agents/jira-*.json`                                                                                                                                     | `scripts/sync-jira-components.ts` + `jira:sync-*`                                |
+| Task | Trigger phrase | Load skill | Read context | Primary tool |
+|---|---|---|---|---|
+| First-time orientation | "onboard me", "first time using this" | `/agentic-dev-onboard` | (the skill loads its own context) | - |
+| Foundational definition (PRD, SRS, discovery) | "define the PRD", "ideate a new product", "document the existing app" | `/project-foundation` | `business/`, `PRD/`, `SRS/` | Read + Write |
+| Design system (DESIGN.md) | "define the design system", "rebrand the project", "extract the design system from the code" | `/design-system` | `business/business-model.md`, `PRD/` | Write |
+| Screen design for one story (mockup) | "there is no mockup for this story", "design this screen" | `/design-system` (screen phase) | `DESIGN.md`, `design/master-design-plan.md` §2, §4, §8 | Open Design / Claude Design |
+| Infra scaffolding (backend, frontend) | "scaffold the project", "set up the API routes" | `/project-bootstrap` (base phases are greenfield only; add-ons read `stack:`) | `bun run bootstrap:guard` verdict, `SRS/architecture-specs.md`, `DESIGN.md` | Code edit |
+| Adopt an existing app (after the `--adopt` install) | "adopt this app", "the adoption is installed", "adoption drift check" | `/project-adoption` (`adopt`, `check`) | `.template/installer.lock.json`, `.agents/project.yaml` `stack:`, the adoption parity rows | Read + `bun run agents:setup --stack` |
+| QA testability page and credentials artifact | "create the QA guide page", "credentials for testing", "update the /qa page" | `/testability-guide` | the `/qa` page snapshot under `stack.app_root` (route per `stack.framework`), `.agents/project.yaml` `stack:`, `.mcp.json` | Read + Write + `[ISSUE_TRACKER_TOOL]` |
+| Backlog or story refinement | "create an epic", "refine the acceptance criteria" | `/product-management` | `.context/PBI/epic-tree.md`, `PRD/`, `business/domain-glossary.md` | `[ISSUE_TRACKER_TOOL]` |
+| Sprint-development ticket | "implement this story", "work on UPEX-XXX" | `/sprint-development` | `.context/PBI/epics/EPIC-*/stories/STORY-*/` (jira) or `<trail.dir>/<KEY>-<slug>/` (github, none), `business/domain-glossary.md`, `DESIGN.md` and `.context/design/master-design-plan.md` (UI stories: Rule 14) | `[ISSUE_TRACKER_TOOL]` + `[AUTOMATION_TOOL]` |
+| Orchestrate several sessions (fleet of workers) | "orchestrate", "fleet", "one session per story", "parallelize the sprint", "resume the run", "talk to the worker" | `/agent-orchestration` | `.agents/project.yaml` `orchestration:` block (defaults); `agentic-dev-core/references/fleet-project-profile.md` (this repo's half); the skill loads its own references | `[ORCHESTRATION_TOOL]` (gate: binary plus reachable runtime; silent when absent) |
+| TDD slice or unit tests | "write unit tests", "TDD this function" | `/unit-testing` | the function under test, existing tests | Code edit |
+| Sync AI memory, docs drift | "sync memory", "sync docs", `sync-ai-memory` | `agentic-dev-core` reference `docs-follow-through.md` | `README.md`, `AGENTS.md`, `.context/`, `package.json` | Edit + `bun run docs:check` |
+| Edit the agent instructions (L0, a section, the router, triggers) | "edit AGENTS.md", "add a rule", "where does this rule go", "tune the triggers", "new instruction section", "measure route recall" | `agentic-dev-core` reference `instructions-doctrine.md` | `.agents/instructions/README.md`, the section that owns the topic, `cli/lib/fixtures/instruction-router-eval.json` | Edit + `bun run instructions:check` (`bun run instructions:audit` to measure) |
+| Business map refresh | "refresh the data map", `business-*-map` | `/project-context` (`data`, `features`, `api`) | the Supabase schema, backend code, PRD, the map via `bun run context:map <skill> --list` | Read + Write |
+| Read a business map | "how is X stored", "which route does Y", "where does this story fit", "open the map" | `business-data-context`, `business-feature-context`, `business-api-context` (loaded by aspect) | `bun run context:map <skill>` (`--section <id>`, `--open` for a human) | `bun run context:map` |
+| Git or PR work | any git intent | `/git-flow-master` (loads by meaning) | `git status`, `git log` | `git` + `gh` |
+| Deliver on evidence, or wait on a PR until it merges | "push on evidence", "merge when green", "watch the PR until it merges", "does this need a person to approve" | `edd` (loads by meaning) | `.agents/project.yaml` `evidence:` and `git_strategy.policy`; the skill's `references/` | `gh` + the bundled PR watcher |
+| Browser action | "screenshot", "trace", "record" | `/playwright-cli` | - | Playwright CLI |
+| Jira operation | "Jira issue", "transition the story" | `/acli` | `.agents/jira-required.yaml`, `.agents/jira-fields.json` | CLI |
+| GitHub issue or board operation | "create an issue", "move the card", "bootstrap the project", "define a release", "which milestone" | `/github-projects` | `issue_tracker.github` in `.agents/project.yaml`, `.context/releases/` | `gh` + `bun run github:project:bootstrap`, `bun run github:releases:sync` |
+| Jira admin (components, instance move) | "sync jira components", "the Jira URL changed", "repoint jira" | `/jira-administration` (one mode per run) | `.agents/project.yaml`, `.agents/jira-required.yaml`, `.agents/jira-*.json` | `scripts/sync-jira-components.ts` + `jira:sync-*` |
 
 ### Key paths
 

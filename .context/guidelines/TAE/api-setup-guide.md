@@ -433,5 +433,5 @@ bunx swagger-cli validate api/openapi.yaml
 - [OpenAPI Specification](https://spec.openapis.org/oas/latest.html)
 - [MCP OpenAPI Server](https://github.com/ivo-toby/mcp-openapi-server)
 - [openapi-typescript](https://openapi-ts.dev/)
-- [KATA Framework Setup](../../.prompts/kata-framework-setup.md)
-- [API Automation Prompt](../../.prompts/fase-12-test-automation/automation-integration-test.md)
+- [KATA Framework Setup](../../../.prompts/kata-framework-setup.md)
+- [API Automation Prompt](../../../.prompts/fase-12-test-automation/automation-integration-test.md)

@@ -16,23 +16,21 @@ Skills and sections load by meaning in any language. Triggers are English, so fo
 Rows are request kinds, not features: the table stays fixed (locked, ADR-0014) while the sections grow. The prompt hook classifies with this same table plus each section's `triggers:`.
 
 <!-- router:start -->
-
-| Kind                                                                                                                                     | Load                                                                                                | Also                           |
-| ---------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------- | ------------------------------ |
-| about to break, unsure about, or asked about a Critical Rule                                                                             | `.agents/instructions/agent-critical-rules.md`                                                      | -                              |
-| starting a task: which skill, which context, where a key path lives                                                                      | `.agents/instructions/agent-context-map.md`                                                         | the skill it names             |
-| skills, modes, the skill table, MCP capabilities                                                                                         | `.agents/instructions/agent-skills-and-mcps.md`                                                     | `.agents/skills/REGISTRY.md`   |
-| a `[TAG_TOOL]`, an MCP call, or a mapped CLI (`bun`, `gh`, `supabase`, `vercel`, `resend`, `acli`, `playwright-cli`, `jq`, `orca`)       | `.agents/instructions/agent-tool-resolution.md`                                                     | the owning skill, loaded first |
-| `{{VAR}}`, `<<VAR>>`, environments, URLs, project identity, Jira host, `stack:`, `git_strategy:`: whenever any of these apply, read both | @.agents/project.yaml `.agents/instructions/agent-project-variables.md`                             | `.agents/README.md`            |
-| developing, explaining or fixing a story or a bug, reporting a defect                                                                    | `.agents/instructions/agent-ticket-work.md` `.agents/instructions/agent-local-context-pbi.md`       | `sprint-development`           |
-| tracker work: a Jira issue, the PBI cache, a sync, story state or evidence                                                               | `.agents/instructions/agent-local-context-pbi.md` `.agents/instructions/agent-project-variables.md` | `acli`                         |
-| writing or reviewing app code                                                                                                            | `.agents/instructions/agent-code-quickref.md`                                                       | `sprint-development`           |
-| git: branch, commit, push, PR, merge, conflict                                                                                           | `.agents/instructions/agent-git.md`                                                                 | `git-flow-master`              |
-| harness files, hooks, MCP config, the updater, an adoption install, `cli/`                                                               | `.agents/instructions/agent-harnesses.md`                                                           | `bun run agents:compat:check`  |
-| fleets, workers, multi-agent dispatch plans, gates                                                                                       | `.agents/instructions/agent-orchestration-detail.md`                                                | `agent-orchestration`          |
-| scripts and commands, "how do I run / build / test / lint": whenever any of these apply, read it fresh                                   | @package.json                                                                                       | Rule 10                        |
-| anything specific to this project, its own exceptions                                                                                    | `.agents/instructions/agent-project.md`                                                             | the project's context skills   |
-
+| Kind | Load | Also |
+|---|---|---|
+| about to break, unsure about, or asked about a Critical Rule | `.agents/instructions/agent-critical-rules.md` | - |
+| starting a task: which skill, which context, where a key path lives | `.agents/instructions/agent-context-map.md` | the skill it names |
+| skills, modes, the skill table, MCP capabilities | `.agents/instructions/agent-skills-and-mcps.md` | `.agents/skills/REGISTRY.md` |
+| a `[TAG_TOOL]`, an MCP call, or a mapped CLI (`bun`, `gh`, `supabase`, `vercel`, `resend`, `acli`, `playwright-cli`, `jq`, `orca`) | `.agents/instructions/agent-tool-resolution.md` | the owning skill, loaded first |
+| `{{VAR}}`, `<<VAR>>`, environments, URLs, project identity, Jira host, `stack:`, `git_strategy:`: whenever any of these apply, read both | @.agents/project.yaml `.agents/instructions/agent-project-variables.md` | `.agents/README.md` |
+| developing, explaining or fixing a story or a bug, reporting a defect | `.agents/instructions/agent-ticket-work.md` `.agents/instructions/agent-local-context-pbi.md` | `sprint-development` |
+| tracker work: a Jira issue, the PBI cache, a sync, story state or evidence | `.agents/instructions/agent-local-context-pbi.md` `.agents/instructions/agent-project-variables.md` | `acli` |
+| writing or reviewing app code | `.agents/instructions/agent-code-quickref.md` | `sprint-development` |
+| git: branch, commit, push, PR, merge, conflict | `.agents/instructions/agent-git.md` | `git-flow-master` |
+| harness files, hooks, MCP config, the updater, an adoption install, `cli/` | `.agents/instructions/agent-harnesses.md` | `bun run agents:compat:check` |
+| fleets, workers, multi-agent dispatch plans, gates | `.agents/instructions/agent-orchestration-detail.md` | `agent-orchestration` |
+| scripts and commands, "how do I run / build / test / lint": whenever any of these apply, read it fresh | @package.json | Rule 10 |
+| anything specific to this project, its own exceptions | `.agents/instructions/agent-project.md` | the project's context skills |
 <!-- router:end -->
 <!-- router:lock 4d9c70b883ba ADR-0025 -->
 

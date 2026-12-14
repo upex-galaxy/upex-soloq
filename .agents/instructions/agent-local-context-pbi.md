@@ -1,20 +1,9 @@
 ---
 id: local-context-pbi
-title: 'Local context (PBI cache)'
-load_when: 'reading or writing anything under .context/PBI/, syncing Jira issues, resuming a story session, or deciding where story state or evidence lives'
-triggers:
-  [
-    "\\bPBI\\b",
-    "\\.context/PBI",
-    'jira:sync',
-    'context:hydrate',
-    "\\bjira\\b",
-    "\\bepic\\b",
-    'acceptance criteria',
-    'implementation plan',
-    "\\bresume\\b",
-  ]
-paths: ['.context/PBI/']
+title: "Local context (PBI cache)"
+load_when: "reading or writing anything under .context/PBI/, syncing Jira issues, resuming a story session, or deciding where story state or evidence lives"
+triggers: ["\\bPBI\\b", "\\.context/PBI", "jira:sync", "context:hydrate", "\\bjira\\b", "\\bepic\\b", "acceptance criteria", "implementation plan", "\\bresume\\b"]
+paths: [".context/PBI/"]
 ---
 
 # Local context (PBI cache)
@@ -33,11 +22,11 @@ The cache is not committed because it regenerates. Two sessions re-syncing at di
 
 **Three tiers.** Every path under `.context/PBI/` is exactly one of these, so check before creating a file:
 
-| Tier       | Source of truth | In git? | Recovered by                        |
-| ---------- | --------------- | ------- | ----------------------------------- |
-| `[SYNC]`   | Jira            | No      | `bun run context:hydrate`           |
-| `[COMMIT]` | This repo       | **Yes** | `git checkout`                      |
-| `[LOCAL]`  | Nothing durable | No      | Not recovered, disposable by design |
+| Tier | Source of truth | In git? | Recovered by |
+|---|---|---|---|
+| `[SYNC]` | Jira | No | `bun run context:hydrate` |
+| `[COMMIT]` | This repo | **Yes** | `git checkout` |
+| `[LOCAL]` | Nothing durable | No | Not recovered, disposable by design |
 
 A `[LOCAL]` file (`context.md`, `progress.md`, `evidence/`) may be hand-written, but nothing downstream may depend on it existing, because it lives only on the machine that made it. Durable session state goes in `.session/sprint-development/<KEY>/progress.md` (the resume contract reads that one, not the PBI copy), and durable evidence goes in Jira as an attachment or comment.
 

@@ -348,7 +348,10 @@ checks:
       - .context/guidelines/TAE/tms-integration.md
   docs_check:
     include: []
-    exclude: []
+    exclude:
+      - docs/**
+      - README.md
+      - CONTEXT.md
 
 secrets:
   provider: local

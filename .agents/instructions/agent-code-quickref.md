@@ -1,18 +1,9 @@
 ---
 id: code-quickref
-title: 'Stack quick-reference (TypeScript + DRY)'
-load_when: 'writing or reviewing app code: parameters, imports, types, errors, shared utilities'
-triggers:
-  [
-    'typescript',
-    "\\.tsx?\\b",
-    "\\brefactor",
-    "\\bimports?\\b",
-    "\\butil",
-    'code review',
-    "\\bDRY\\b",
-  ]
-paths: ['src/', 'app/', 'api/', 'lib/', 'features/', 'platform/', 'adapters/']
+title: "Stack quick-reference (TypeScript + DRY)"
+load_when: "writing or reviewing app code: parameters, imports, types, errors, shared utilities"
+triggers: ["typescript", "\\.tsx?\\b", "\\brefactor", "\\bimports?\\b", "\\butil", "code review", "\\bDRY\\b"]
+paths: ["src/", "app/", "api/", "lib/", "features/", "platform/", "adapters/"]
 ---
 
 # Stack quick-reference (TypeScript + DRY)
@@ -25,13 +16,13 @@ The app's stack is the `stack:` block of `.agents/project.yaml` (framework, `app
 
 The full TypeScript conventions live in the feature dev-guide (Discovery output via `/project-foundation`) when one exists, and otherwise in `.agents/skills/agentic-dev-core/references/typescript-patterns.md`. Load `/sprint-development` before writing or reviewing feature code.
 
-| Pattern        | Rule                                                                                                                                                                                                                                                   |
-| -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| **Parameters** | Max 2 positional. 3+ → object param                                                                                                                                                                                                                    |
-| **Utilities**  | Agnostic only, no domain coupling in shared modules                                                                                                                                                                                                    |
+| Pattern        | Rule                                                                                                                                       |
+| -------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
+| **Parameters** | Max 2 positional. 3+ → object param                                                                                                        |
+| **Utilities**  | Agnostic only, no domain coupling in shared modules                                                                                        |
 | **Imports**    | Always the aliases the app's `tsconfig.json` `paths` declares: `@platform/*`, `@adapters/*`, `@features/*` and `@/*` (`stack.conventions.import_alias`). An adopted app maps its own folders through `settings.guard.layers`. No deep relative imports |
-| **Types**      | Declare interfaces at top of file, after imports                                                                                                                                                                                                       |
-| **Errors**     | Public methods: fail fast (throw). Utilities: silent fail (return null)                                                                                                                                                                                |
+| **Types**      | Declare interfaces at top of file, after imports                                                                                           |
+| **Errors**     | Public methods: fail fast (throw). Utilities: silent fail (return null)                                                                    |
 
 **DRY depends on context.**
 

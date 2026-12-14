@@ -7,7 +7,7 @@
 #       outcome: accepted|declined|not-needed|moved|done|failed; required on an answer to a story-status-request.
 #       Prints the path written.
 #   bridge.sh announce <KEY> <qa_assignee_accountId|auto> <pr_url|none> "<title>" "<what changed, one line>"
-#       auto (recommended) reads customfield_10117.accountId from Jira itself; a value that is not an accountId is refused.
+#       auto (recommended) reads the qa_assignee field (.agents/jira-fields.json) from Jira itself; a value that is not an accountId is refused.
 #       writes <AAAA-MM-DDTHHMM>-story-ready-announce-<KEY>.md into the tutor's inbox: the story reached
 #       Ready For QA by the Jungla's hand (G1 after merge, dev-lag walk, any GS move). One file per story
 #       move, no reply. Refuses an empty qa_assignee: journal that case instead. Prints the path written.
@@ -65,11 +65,13 @@ case "$cmd" in
       envval() { grep -E "^$1=" "$2" 2>/dev/null | head -1 | cut -d= -f2- | tr -d '"'"'"; }
       je=$(envval ATLASSIAN_EMAIL "$JUNGLA_REPO/.env"); jt=$(envval ATLASSIAN_API_TOKEN "$JUNGLA_REPO/.env")
       [ -n "$je" ] && [ -n "$jt" ] || { echo "bridge: no ATLASSIAN_EMAIL/ATLASSIAN_API_TOKEN in $JUNGLA_REPO/.env"; exit 2; }
-      qa=$(curl -s --max-time 20 -u "$je:$jt" "$JUNGLA_JIRA_SITE/rest/api/3/issue/$key?fields=customfield_10117" | jq -r '.fields.customfield_10117.accountId // empty' 2>/dev/null)
+      qa_field=$(jq -r '.qa_assignee.id // empty' "$SKILL_DIR/../../jira-fields.json" 2>/dev/null)
+      qa_field="${qa_field:-${JUNGLA_JIRA_QA_ASSIGNEE_FIELD:-customfield_10054}}"
+      qa=$(curl -s --max-time 20 -u "$je:$jt" "$JUNGLA_JIRA_SITE/rest/api/3/issue/$key?fields=$qa_field" | jq -r --arg f "$qa_field" '.fields[$f].accountId // empty' 2>/dev/null)
       unset je jt
     fi
     [ -n "$qa" ] || { echo "bridge: empty qa_assignee for $key: no announce, write it in the journal"; exit 3; }
-    printf '%s' "$qa" | grep -Eq '^([0-9]+:[0-9a-fA-F-]{8,}|[0-9a-f]{24})$' || { echo "bridge: qa_assignee is not a Jira accountId: refusing (read customfield_10117.accountId, or pass auto)"; exit 2; }
+    printf '%s' "$qa" | grep -Eq '^([0-9]+:[0-9a-fA-F-]{8,}|[0-9a-f]{24})$' || { echo "bridge: qa_assignee is not a Jira accountId: refusing (read qa_assignee.accountId, or pass auto)"; exit 2; }
     case "$pr" in none|https://*) ;; *) echo "bridge: pr is an https URL or none (got $pr)"; exit 2;; esac
     mkdir -p "$JUNGLA_TUTOR_INBOX/done"
     out="$JUNGLA_TUTOR_INBOX/$(date +%Y-%m-%dT%H%M)-story-ready-announce-$key.md"

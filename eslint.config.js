@@ -3,6 +3,19 @@ import globals from 'globals';
 import tseslint from 'typescript-eslint';
 
 export default tseslint.config(
+  {
+    ignores: [
+      'cli/**',
+      'scripts/**',
+      '.agents/**',
+      '.opencode/**',
+      '.pi/extensions/agentic-dev.js',
+      'eslint.config.base.js',
+      'guard-eslint-plugin.js',
+      'eslint.config.tooling.mjs',
+      'qa/**',
+    ],
+  },
   js.configs.recommended,
   ...tseslint.configs.recommended,
   {

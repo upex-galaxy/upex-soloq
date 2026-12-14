@@ -134,7 +134,3 @@ Guidelines are **constant principles**. For step-by-step workflows, see:
 - `CLAUDE.md` (project root) - Project memory and quick start
 - `TAE/kata-ai-index.md` - AI implementation guide
 - `.prompts/` - Prompts for each phase
-
----
-
-**Last Updated**: 2026-04-13

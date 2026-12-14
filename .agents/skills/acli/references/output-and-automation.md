@@ -1,6 +1,6 @@
 # Output formats, piping, automation, CI
 
-Everything related to getting data **out** of `acli` and feeding it into other tools.
+How to get data out of `acli` and feed it into other tools.
 
 ## Output flags
 
@@ -8,7 +8,7 @@ Every list/search/view command supports:
 
 | Flag      | Use                                            |
 | --------- | ---------------------------------------------- |
-| (default) | Human-readable table — do not parse in scripts |
+| (default) | Human-readable table; do not parse it in scripts |
 | `--json`  | JSON blob. Structured, stable, script-friendly |
 | `--csv`   | Spreadsheet-friendly flat columns              |
 
@@ -17,44 +17,46 @@ Most search/list commands also take:
 | Flag           | Use                                                  |
 | -------------- | ---------------------------------------------------- |
 | `--paginate`   | Fetch all pages. Silently overrides `--limit`.       |
-| `-l, --limit`  | Cap at N rows. Default ~30–50 depending on endpoint. |
+| `-l, --limit`  | Cap at N rows. Default ~30-50 depending on endpoint. |
 | `--count`      | Return only the row count (no rows). Fast and cheap. |
 | `-f, --fields` | Restrict returned columns.                           |
 
 ### Critical pagination rule
 
-`workitem search`, `project list`, `filter search`, `dashboard search`, `board search`, `sprint list-workitems`, `board list-sprints` and the comment/attachment/link list variants **all** silently truncate at the server default when `--paginate` is not set. No warning. No exit code signal.
+`workitem search`, `project list`, `filter search`, `dashboard search`, `board search`, `sprint list-workitems`, `board list-sprints` and the comment/attachment/link list variants all silently truncate at the server default when `--paginate` is not set. There is no warning and no exit-code signal.
 
-**Any script that counts, iterates, or makes decisions on the result set must pass `--paginate`.** The only case where you can skip it is when you have already passed an explicit `--limit` you are comfortable with.
+Any script that counts, iterates or decides on the result set must pass `--paginate`. You can skip it only when you pass an explicit `--limit` you are comfortable with.
 
-## JSON structure — what to expect
+## JSON structure
 
-The JSON emitted by `workitem search`, `workitem view`, and similar commands mirrors the Jira REST v3 shape. Two key facts:
+The JSON from `workitem search`, `workitem view` and similar commands mirrors the Jira REST v3 shape. Two facts matter:
 
-- The top-level array from `search` is `issues`, **not** `workitems` (the rename is UI/CLI-surface only).
-- Each issue has the standard REST shape: `{ id, key, self, fields: { summary, status, assignee, customfield_X, ... } }`.
+- The top-level array from `search` is `issues`, not `workitems` (the rename exists only on the CLI surface).
+- Each issue has the standard REST shape: `{ id, key, self, fields: { summary, status, assignee, customfield_NNNN, ... } }`.
 
 ```bash
 # Extract the summary from a view
-acli jira workitem view TEAM-1 --json | jq '.fields.summary'
+acli jira workitem view {{PROJECT_KEY}}-N --json | jq '.fields.summary'
 
 # Extract all keys from a search
-acli jira workitem search --jql "project = TEAM" --paginate --json \
+acli jira workitem search --jql "project = {{PROJECT_KEY}}" --paginate --json \
   | jq -r '.issues[].key'
 
-# Count by assignee
-acli jira workitem search --jql "project = TEAM" --paginate --json \
+# Count by assignee (sprint workload distribution)
+acli jira workitem search --jql "project = {{PROJECT_KEY}} AND sprint in openSprints()" --paginate --json \
   | jq -r '.issues[].fields.assignee.displayName' \
   | sort | uniq -c | sort -rn
 
-# Pluck a custom field
-acli jira workitem view TEAM-1 --json \
-  | jq '.fields.customfield_10016'
+# Pluck a custom field by ID (real IDs are workspace-specific, see references/workitem.md §Custom fields)
+acli jira workitem view {{PROJECT_KEY}}-N --json \
+  | jq '.fields.customfield_NNNN'
 ```
+
+> Host repos usually reference custom fields by stable slug, not the numeric ID shown above. The slug catalog is in `<repo-core>/references/acli-integration.md`.
 
 ## Piping with `jq`
 
-Patterns that come up repeatedly:
+Patterns that come up often:
 
 ```bash
 # All keys
@@ -75,19 +77,19 @@ jq '.fields | keys[] | select(startswith("customfield_"))'
 
 ## CSV output
 
-`--csv` emits a header row and one row per record. Column set follows the `--fields` flag.
+`--csv` emits a header row and one row per record. The `--fields` flag sets the columns.
 
 ```bash
 # Default fields (issuetype,key,assignee,priority,status,summary)
-acli jira workitem search --jql "project = TEAM" --paginate --csv > team.csv
+acli jira workitem search --jql "project = {{PROJECT_KEY}}" --paginate --csv > project.csv
 
-# Custom columns
-acli jira workitem search --jql "project = TEAM" --paginate \
+# Custom columns: sprint snapshot
+acli jira workitem search --jql "project = {{PROJECT_KEY}} AND sprint in openSprints()" --paginate \
   --fields "key,summary,assignee,status,priority,created,updated" \
-  --csv > team-detailed.csv
+  --csv > sprint-detailed.csv
 ```
 
-CSV is simpler than JSON for spreadsheet handoff and works cleanly with `csvkit`, `xsv`, or `Miller (mlr)`.
+CSV is simpler than JSON for spreadsheet handoff and works with `csvkit`, `xsv` and `Miller (mlr)`.
 
 ## Redirection, chaining, piping
 
@@ -95,25 +97,25 @@ From the official docs:
 
 ```bash
 # Redirect to file
-acli jira workitem search --jql 'project = TEST' --limit 10 --csv > output.csv
+acli jira workitem search --jql 'project = {{PROJECT_KEY}}' --limit 10 --csv > output.csv
 
 # Chain with &&
-acli jira workitem search --jql 'project = TEST' --limit 10 && echo "Completed"
+acli jira workitem search --jql 'project = {{PROJECT_KEY}}' --limit 10 && echo "Completed"
 
 # Pipe through grep
-acli jira workitem search --jql 'project = ACLI' --limit 10 | grep "To Do"
+acli jira workitem search --jql 'project = {{PROJECT_KEY}}' --limit 10 | grep "In Review"
 
 # Pipe through jq
-acli jira workitem view ACLI-100 --json | jq '.fields.summary'
+acli jira workitem view {{PROJECT_KEY}}-N --json | jq '.fields.summary'
 ```
 
-The default human-readable table is stable enough for `grep`/`awk` inspection, but not for production parsing — use `--json` or `--csv`.
+The default table is stable enough for `grep` or `awk` inspection but not for production parsing; use `--json` or `--csv` there.
 
 ## Confirmation, errors, batches
 
 | Flag              | Purpose                                                             |
 | ----------------- | ------------------------------------------------------------------- |
-| `-y, --yes`       | Skip the interactive confirmation prompt. **Required in CI.**       |
+| `-y, --yes`       | Skip the interactive confirmation prompt. Required in CI.           |
 | `--ignore-errors` | Continue after a per-item failure in a batch.                       |
 | `--generate-json` | Emit an input-template JSON document to stdout.                     |
 | `--from-json`     | Read payload from a JSON file.                                      |
@@ -122,10 +124,10 @@ The default human-readable table is stable enough for `grep`/`awk` inspection, b
 
 `--yes` and `--ignore-errors` are independent:
 
-- Without `--yes`, `acli` prints a preview and waits for user confirmation on stdin. In CI this causes the command to hang until the pipeline times out.
-- Without `--ignore-errors`, the first item that fails aborts the remaining batch.
+- Without `--yes`, `acli` prints a preview and waits for confirmation on stdin. In CI the command then hangs until the pipeline times out.
+- Without `--ignore-errors`, the first failing item aborts the rest of the batch.
 
-## Error handling & trace IDs
+## Error handling and trace IDs
 
 When something fails server-side, `acli` prints:
 
@@ -133,31 +135,31 @@ When something fails server-side, `acli` prints:
 unexpected error, trace id: XXXXXXXX
 ```
 
-The trace ID is the only thing Atlassian Support can correlate. Capture it in logs:
+Atlassian Support can correlate only the trace ID, so capture it in logs:
 
 ```bash
-acli jira workitem create --project TEAM --type Task --summary "Ship it" 2>&1 \
+acli jira workitem create --project {{PROJECT_KEY}} --type Task --summary "Ship it" 2>&1 \
   | tee -a acli.log
 ```
 
-There is **no `--verbose` or `--debug` flag**. If a command misbehaves and you need more context, options are:
+There is no `--verbose` or `--debug` flag. If a command misbehaves and you need more context:
 
-- Re-run with `--json` — error bodies may include more detail in JSON form.
-- Fall back to the equivalent REST call with curl — `-v` gives wire-level detail.
+- Re-run with `--json`; error bodies may carry more detail in JSON form.
+- Fall back to the equivalent REST call with curl, where `-v` gives wire-level detail.
 - File a support ticket with the trace ID.
 
 ## Dry-run pattern (the CLI has none built in)
 
-There is no `--dry-run` on any `acli` command. For high-blast-radius batches, wrap the operation:
+No `acli` command has a `--dry-run`. For high-blast-radius batches, wrap the operation:
 
 ```bash
 #!/usr/bin/env bash
 set -euo pipefail
 
-JQL="project = TEAM AND status = Backlog"
+JQL="project = {{PROJECT_KEY}} AND status = 'Ready For Dev'"
 NEW_STATUS="In Progress"
 
-echo "Preview — items that would transition to '$NEW_STATUS':"
+echo "Preview: items that would transition to '$NEW_STATUS':"
 acli jira workitem search --jql "$JQL" --paginate \
   --fields "key,summary,assignee" --csv
 
@@ -170,11 +172,11 @@ acli jira workitem transition --jql "$JQL" --status "$NEW_STATUS" \
 
 ## CI pipelines
 
-Three pieces to every pipeline:
+Every pipeline needs three things:
 
-1. **Install a pinned binary.** Do not use `latest/` in production — a same-day minor bump has broken pipelines in the field.
-2. **Authenticate via stdin-piped token** against a bot account.
-3. **Always pass `--yes`** on mutating commands.
+1. Install a pinned binary. Do not use `latest/` in production, because a same-day minor bump has broken pipelines in the field.
+2. Authenticate with a stdin-piped token against a bot account.
+3. Pass `--yes` on every mutating command.
 
 ### GitHub Actions
 
@@ -189,22 +191,30 @@ jobs:
       - name: Install acli
         run: |
           curl -sSL -o /usr/local/bin/acli \
-            "https://acli.atlassian.com/linux/1.3.13/acli_linux_amd64/acli"
+            "https://acli.atlassian.com/linux/1.3.18/acli_linux_amd64/acli"
           chmod +x /usr/local/bin/acli
           acli --version
 
+      - uses: oven-sh/setup-bun@v2
+
       - name: Authenticate
+        env:
+          ATLASSIAN_EMAIL: ${{ vars.ATLASSIAN_EMAIL }}
+          ATLASSIAN_API_TOKEN: ${{ secrets.ATLASSIAN_API_TOKEN }}
         run: |
-          echo "${{ secrets.ATLASSIAN_BOT_TOKEN }}" | acli jira auth login \
-            --site "${{ vars.ATLASSIAN_SITE }}" \
-            --email "${{ vars.ATLASSIAN_BOT_EMAIL }}" \
+          echo "$ATLASSIAN_API_TOKEN" | acli jira auth login \
+            --site "$(bun run --silent jira:url --slug)" \
+            --email "$ATLASSIAN_EMAIL" \
             --token
 
-      - name: Run batch transition
+      - name: Mark stories shipped after a release
+        env:
+          PROJECT_KEY: ${{ vars.PROJECT_KEY }}
+          RELEASE: ${{ inputs.release }}
         run: |
           acli jira workitem transition \
-            --jql "project = REL AND fixVersion = '${{ inputs.release }}' AND status = 'Ready'" \
-            --status "Released" --yes --ignore-errors --json
+            --jql "project = $PROJECT_KEY AND fixVersion = '$RELEASE' AND status = 'Ready For QA'" \
+            --status "Done" --yes --ignore-errors --json
 ```
 
 ### Bitbucket Pipelines (Atlassian's sample pattern)
@@ -216,11 +226,13 @@ pipelines:
     - step:
         name: Jira sync
         script:
-          - curl -LO "https://acli.atlassian.com/linux/1.3.13/acli_linux_amd64/acli"
+          - curl -LO "https://acli.atlassian.com/linux/1.3.18/acli_linux_amd64/acli"
           - chmod +x ./acli
-          - echo "$BOT_API_TOKEN" | ./acli jira auth login \
-            --email "$BOT_EMAIL" --site "$SITE" --token
-          - ./acli jira workitem search --jql "updated > -1d" --paginate --csv > changes.csv
+          # Host from the checked-out repo, never a CI variable. See references/auth.md.
+          - SITE=$(sed -n 's/^[[:space:]]*atlassian_url:[[:space:]]*"\{0,1\}https\{0,1\}:\/\/\([^"[:space:]#]*\).*/\1/p' .agents/project.yaml)
+          - echo "$ATLASSIAN_API_TOKEN" | ./acli jira auth login \
+            --email "$ATLASSIAN_EMAIL" --site "$SITE" --token
+          - ./acli jira workitem search --jql "project = $PROJECT_KEY AND updated > -1d" --paginate --csv > changes.csv
 ```
 
 ### GitLab CI
@@ -229,20 +241,20 @@ pipelines:
 sync-jira:
   image: curlimages/curl:latest
   script:
-    - curl -LO "https://acli.atlassian.com/linux/1.3.13/acli_linux_amd64/acli"
+    - curl -LO "https://acli.atlassian.com/linux/1.3.18/acli_linux_amd64/acli"
     - chmod +x acli
-    - echo "$ATLASSIAN_BOT_TOKEN" | ./acli jira auth login --site "$ATLASSIAN_SITE" --email "$ATLASSIAN_BOT_EMAIL" --token
-    - ./acli jira workitem search --jql "project = TEAM AND updated > -1d" --paginate --json > changes.json
+    # Host from the checked-out repo, never a CI variable. See references/auth.md.
+    - SITE=$(sed -n 's/^[[:space:]]*atlassian_url:[[:space:]]*"\{0,1\}https\{0,1\}:\/\/\([^"[:space:]#]*\).*/\1/p' .agents/project.yaml)
+    - echo "$ATLASSIAN_API_TOKEN" | ./acli jira auth login --site "$SITE" --email "$ATLASSIAN_EMAIL" --token
+    - ./acli jira workitem search --jql "project = $PROJECT_KEY AND updated > -1d" --paginate --json > changes.json
   artifacts:
     paths: [changes.json]
 ```
 
-### Points-based rate limits (2026)
+### Points-based rate limits
 
-Atlassian is rolling out a per-organization point-based rate-limit scheme (65k–500k points/hour depending on plan tier, per-org bucket) for the REST API that `acli` calls under the hood. A batch edit over 3000 items can exhaust the hourly budget in one shot and produce 429s for the rest of the hour.
+Atlassian's point-based rate limits (per-organization buckets; the vendor docs list the current ones) apply to the REST API that `acli` calls under the hood. A batch edit over 3000 items can exhaust the hourly budget at once and produce 429s for the rest of the hour. To stay under it:
 
-Mitigation:
-
-- Spread work across the hour, not all at once.
-- Prefer `--jql` scoped batches of predictable size over full-project sweeps.
-- Capture 429 responses (trace ID + HTTP status appear in output) and implement retry-after backoff in wrapper scripts.
+- Spread work across the hour.
+- Prefer `--jql`-scoped batches of predictable size over full-project sweeps.
+- Capture 429 responses (trace ID and HTTP status appear in the output) and add retry-after backoff to wrapper scripts.

@@ -1,0 +1,215 @@
+# ============================================
+# EDD - Judge of the CI run (posts edd/evidence)
+# ============================================
+# Purpose: when an EDD Run (edd-run.yml) completes, judge its output and post
+# the result as a check run on the run's head commit: `edd/evidence` for a
+# pull request (the required check), `edd/evidence (push)` for a push to a
+# protected branch (detection after the push, never a gate). This judge is the
+# only producer of both names; no other workflow posts a check whose name
+# starts with `edd/evidence`.
+#
+# IDENTITY. Runs purely on standard GitHub Actions with the built-in
+# GITHUB_TOKEN (`checks: write`) — zero external secrets, zero per-repo
+# environment setup, ready out of the box on any fork or template copy.
+# Teams that want optional enterprise anti-forgery hardening with a dedicated
+# GitHub App can follow docs/workflows/edd-github-app-hardening.md.
+#
+# NO STALE PASS. The judge wakes twice per run of EDD Run. On `requested` it
+# posts `edd/evidence` as in_progress on the head when an open pull request
+# with that head targets a protected branch, so an earlier success stops
+# counting before the run can be cancelled or merged around. On `completed` it
+# posts the verdict; every refusal posts failure with its reason; and if the
+# job of either wake fails or is cancelled before the judge finished, its last
+# step posts failure. A run that ends without a verdict (cancelled, timed out)
+# posts failure, unless a newer run of the head already judged it or an older
+# run is still being judged. A pull request edit that kept the base (every job
+# skipped) judges nothing: it restores the latest earlier verdict judged for
+# the same base branch, as if nobody had edited the pull request. The other
+# exception is the guard for a duplicate pull request into an unprotected
+# base: when exactly one protected base is involved and the latest earlier
+# verdict on the head was judged for that base branch at its current tip, the
+# judge restores that verdict instead, so such a run never wipes a protected
+# pull request's pass that still holds. The same restore covers a run planned
+# against the unprotected base. Each run of EDD Run gets its own judge (the
+# concurrency group is the run id and attempt), so its `requested` and
+# `completed` judges run in that order, no newer judge cancels a queued one,
+# and the judge of an older run posts nothing once a newer run of the same
+# head has completed its check or is the latest to mark it in progress,
+# unless that newer run is a pull request edit that judges nothing. A run
+# that ends without a verdict posts an older run's in-progress mark again
+# only while that older run or its judge is still running, and only while
+# its own mark or that older mark is still the latest on the head.
+#
+# FROM_STATIC. An agentic check that declares `from_static: <static id>` is not
+# run by EDD Run: when the default branch's contract declares one, the judge
+# waits, when the run's plan requires such a check at its depth, for the
+# completed run of contract-checks.yml with the same head sha, head branch and
+# event, writes that run's id, path, head sha, head branch, event, pull request
+# bases and the conclusion of the job named by the id (all read from the API) to
+# edd-static/<id>/run.json, and downloads its artifact edd-static-<id>-<head sha>.
+# The judge reads the junit there as data, pinned to that workflow path, run,
+# head sha, branch and event, and to the base it judges. A workflow run does not
+# name the pull request that started it, so the judge refuses a from_static
+# check when the open pull requests with the head target more than one base.
+#
+# SECURITY. `workflow_run` runs this file and every checkout without a `ref`
+# from the DEFAULT branch. No step here may run code from the pull request or
+# the run: the head is fetched as git objects only, the artifact of the exact
+# run that woke this job is downloaded by run id and read as data by the
+# default branch's own `scripts/edd.ts verify --ci --run`, which recomputes
+# the depth, the required checks, the patch id and the junit counts from the
+# base contract, refuses a run of any workflow file other than edd-run.yml,
+# and checks that the change did not edit the runner's own files. Never add a
+# `ref:` to the checkout, a `bun install` with scripts, a `bun run` of a
+# package.json key, or a `${{ }}` of a run- or PR-controlled string inside
+# `run:`.
+
+name: EDD Judge
+run-name: EDD Judge of run ${{ github.event.workflow_run.id }}
+
+on:
+  workflow_run:
+    workflows: [EDD Run]
+    types: [requested, completed]
+
+permissions: {}
+
+concurrency:
+  group: edd-judge-${{ github.event.workflow_run.id }}-${{ github.event.workflow_run.run_attempt }}
+  cancel-in-progress: false
+
+jobs:
+  Judge:
+    name: edd/judge
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    permissions:
+      contents: read
+      actions: read
+      pull-requests: read
+      checks: write
+
+    steps:
+      - name: Checkout the trusted code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Fetch the head as data
+        if: ${{ github.event.action == 'completed' }}
+        env:
+          HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          printf '%s' "$HEAD_SHA" | grep -qE '^[0-9a-f]{40}$' || { echo "::error::workflow_run.head_sha is not a full sha"; exit 1; }
+          auth=$(printf 'x-access-token:%s' "$GH_TOKEN" | base64 | tr -d '\n')
+          echo "::add-mask::$auth"
+          git -c "http.https://github.com/.extraheader=AUTHORIZATION: basic $auth" fetch --no-tags origin "$HEAD_SHA"
+
+      - name: Download the run artifact
+        if: ${{ github.event.action == 'completed' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          RUN_ID: ${{ github.event.workflow_run.id }}
+          HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+        run: |
+          dir="$RUNNER_TEMP/edd-run"
+          part="$RUNNER_TEMP/edd-run.part-$RUN_ID"
+          start=$(date +%s)
+          if gh run download "$RUN_ID" --repo "$REPO" --name "edd-run-$HEAD_SHA" --dir "$part" && [ ! -e "$dir" ] && mv "$part" "$dir"; then
+            echo "downloaded edd-run-$HEAD_SHA of run $RUN_ID in $(( $(date +%s) - start )) s"
+          else
+            echo "run $RUN_ID left no complete artifact edd-run-$HEAD_SHA (whatever a failed download wrote stays in $part, which the judge never reads); the judge decides whether one was needed"
+          fi
+
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version: 1.4.4
+
+      - name: Install Dependencies
+        run: bun install --frozen-lockfile --ignore-scripts --production
+
+      - name: Download the static runs the contract reads
+        if: ${{ github.event.action == 'completed' }}
+        timeout-minutes: 28
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+          RUN_EVENT: ${{ github.event.workflow_run.event }}
+          HEAD_BRANCH: ${{ github.event.workflow_run.head_branch }}
+        run: |
+          root="$RUNNER_TEMP/edd-static"
+          mkdir -p "$root"
+          ids=$(bun scripts/edd.ts check --from-static | jq -r '.[]')
+          if [ -z "$ids" ]; then echo "no agentic check declares from_static: no static run to read"; exit 0; fi
+          plan="$RUNNER_TEMP/edd-run/plan.json"
+          if [ -f "$plan" ] && [ ! -L "$plan" ] && planned=$(jq -r '[.checks[]? | .from_static? | strings] | unique | .[]' "$plan" 2>/dev/null); then
+            ids=$(comm -12 <(printf '%s\n' "$ids" | sort -u) <(printf '%s\n' "$planned" | sort -u))
+            if [ -z "$ids" ]; then echo "the run's plan requires no from_static check at its depth: no static run to wait for (the judge fails a required one it cannot read)"; exit 0; fi
+          fi
+          printf '%s' "$HEAD_SHA" | grep -qE '^[0-9a-f]{40}$' || { echo "::error::workflow_run.head_sha is not a full sha"; exit 1; }
+          case "$RUN_EVENT" in pull_request|push) ;; *) echo "EDD Run ran on $RUN_EVENT: no static run to read"; exit 0 ;; esac
+          run=''
+          for _ in $(seq 1 100); do
+            run=$(gh api "repos/$REPO/actions/workflows/contract-checks.yml/runs?head_sha=$HEAD_SHA&event=$RUN_EVENT&per_page=20" | jq -c '[.workflow_runs[] | select((.path | startswith(".github/workflows/contract-checks.yml")) and .head_sha == env.HEAD_SHA and .head_branch == env.HEAD_BRANCH)] | sort_by(.id) | last // empty' || true)
+            if [ -n "$run" ] && [ "$(jq -r .status <<< "$run")" = completed ]; then break; fi
+            sleep 15
+          done
+          if [ -z "$run" ] || [ "$(jq -r .status <<< "$run")" != completed ]; then echo "no completed run of contract-checks.yml for $HEAD_SHA on $RUN_EVENT: the judge fails the checks that read it"; exit 0; fi
+          run_id=$(jq -r .id <<< "$run")
+          jobs=$(gh api "repos/$REPO/actions/runs/$run_id/jobs?per_page=100")
+          for id in $ids; do
+            printf '%s' "$id" | grep -qE '^[A-Za-z0-9_.-]+$' || { echo "::error::static check id $id is not a plain id"; exit 1; }
+            mkdir -p "$root/$id"
+            conclusion=$(jq -r --arg id "$id" '[.jobs[] | select(.name == $id)][0].conclusion // ""' <<< "$jobs")
+            jq -n --argjson r "$run" --arg c "$conclusion" '{ id: $r.id, path: $r.path, head_sha: $r.head_sha, head_branch: $r.head_branch, event: $r.event, pull_requests: [$r.pull_requests[]? | { number: .number, base_ref: .base.ref }], conclusion: $c }' > "$root/$id/run.json"
+            gh run download "$run_id" --repo "$REPO" --name "edd-static-$id-$HEAD_SHA" --dir "$root/$id/part" && mv "$root/$id/part" "$root/$id/files" || echo "run $run_id left no artifact edd-static-$id-$HEAD_SHA"
+          done
+
+      - name: Judge the run
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EDD_CHECK_TOKEN: ${{ github.token }}
+          EDD_JUDGE_IDENTITY: actions
+          EDD_JUDGE_DONE: ${{ runner.temp }}/edd-judge-done
+        timeout-minutes: 7
+        run: bun scripts/edd.ts verify --ci --run "$RUNNER_TEMP/edd-run" --static "$RUNNER_TEMP/edd-static"
+
+      - name: Fail the check when the judge did not finish
+        if: ${{ failure() || cancelled() }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+          RUN_EVENT: ${{ github.event.workflow_run.event }}
+          JUDGE_ACTION: ${{ github.event.action }}
+          RUN_ID: ${{ github.event.workflow_run.id }}
+          RUN_ATTEMPT: ${{ github.event.workflow_run.run_attempt }}
+          DONE: ${{ runner.temp }}/edd-judge-done
+        run: |
+          if [ -e "$DONE" ]; then echo "the judge finished and posted or decided itself"; exit 0; fi
+          if [ "$JUDGE_ACTION" = requested ] && [ "$RUN_EVENT" != pull_request ]; then echo "a $RUN_EVENT run is marked only when it completes"; exit 0; fi
+          case "$RUN_EVENT" in
+            pull_request) name='edd/evidence' ;;
+            push) name='edd/evidence (push)' ;;
+            *) echo "EDD Run ran on $RUN_EVENT: no check to mark"; exit 0 ;;
+          esac
+          printf '%s' "$HEAD_SHA" | grep -qE '^[0-9a-f]{40}$' || { echo "::error::workflow_run.head_sha is not a full sha"; exit 1; }
+          jq -n --arg name "$name" --arg sha "$HEAD_SHA" --arg ext "edd-run:$RUN_ID:$RUN_ATTEMPT" \
+            '{ name: $name, head_sha: $sha, status: "completed", conclusion: "failure", external_id: $ext, output: { title: "FAIL: the judge did not finish", summary: "The edd-judge job of the default branch failed or was cancelled before it posted a verdict, so no earlier result on this head stands. Re-run EDD Run." } }' \
+            | gh api -X POST "repos/$REPO/check-runs" --input - > /dev/null \
+            && echo "posted $name = failure on $HEAD_SHA" \
+            || { echo "::error::could not post $name = failure on $HEAD_SHA"; exit 1; }
+
+      - name: Upload the record
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: edd-judge-${{ github.run_id }}
+          path: .session/evidence/*.json
+          include-hidden-files: true
+          if-no-files-found: ignore

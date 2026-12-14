@@ -1,6 +1,6 @@
 # Projects, boards, sprints, filters, dashboards, fields
 
-Everything outside the `workitem` surface. These commands are narrower but share the same output conventions (`--json`, `--csv`, `--paginate`, `--limit`) and the same confirmation/error flags on mutations (`--yes`, `--ignore-errors`).
+Everything outside the `workitem` surface. These commands are narrower but share its output conventions (`--json`, `--csv`, `--paginate`, `--limit`) and its confirmation and error flags on mutations (`--yes`, `--ignore-errors`).
 
 ## Table of contents
 
@@ -9,7 +9,7 @@ Everything outside the `workitem` surface. These commands are narrower but share
 3. [Sprints](#sprints)
 4. [Filters](#filters)
 5. [Dashboards](#dashboards)
-6. [Custom fields](#fields)
+6. [Custom fields (definitions, NOT values)](#fields)
 
 ## <a id="projects"></a>Projects (`acli jira project`)
 
@@ -18,7 +18,7 @@ Subcommands: `create`, `view`, `list`, `update`, `archive`, `restore`, `delete`.
 ### list
 
 ```bash
-# All visible projects — default limit 30
+# All visible projects (default limit 30)
 acli jira project list
 
 # Recently viewed (up to 20)
@@ -33,8 +33,8 @@ acli jira project list --paginate --json
 ### view
 
 ```bash
-acli jira project view --key TEAM
-acli jira project view --key TEAM --json | jq '.lead.displayName'
+acli jira project view --key UPEX
+acli jira project view --key UPEX --json | jq '.lead.displayName'
 ```
 
 ### create
@@ -42,12 +42,12 @@ acli jira project view --key TEAM --json | jq '.lead.displayName'
 Two input modes: clone an existing project, or supply a JSON payload.
 
 ```bash
-# Clone from TEAM into NEWTEAM (only company-managed projects can be cloned)
+# Clone from UPEX into NEWUPEX (only company-managed projects can be cloned)
 acli jira project create \
-  --from-project "TEAM" \
-  --key "NEWTEAM" \
-  --name "New Team Project" \
-  --description "Cloned from TEAM" \
+  --from-project "UPEX" \
+  --key "NEWUPEX" \
+  --name "New UPEX Project" \
+  --description "Cloned from UPEX" \
   --lead-email "lead@example.com" \
   --url "https://example.com"
 
@@ -59,42 +59,43 @@ acli jira project create --from-json project.json
 
 Notes:
 
-- **Only company-managed projects can be cloned.** Team-managed projects cannot be used as `--from-project` sources.
+- Only company-managed projects can be cloned. A team-managed project cannot be a `--from-project` source.
 - If `--lead-email` is omitted, the new project inherits the parent project's lead.
+- `project create` cannot pick the issue-type scheme or workflow scheme; cloning from an existing project is the only way to inherit them. For projects with custom schemes, fall back to REST.
 
 ### update
 
 ```bash
 # Change the key (takes effect across all linked work items)
-acli jira project update --project-key "TEAM1" --key "TEAM"
+acli jira project update --project-key "UPEX1" --key "UPEX"
 
 # Multi-field update via JSON
-acli jira project update --project-key "TEAM1" --from-json project-changes.json
+acli jira project update --project-key "UPEX1" --from-json project-changes.json
 
 # Scaffold
 acli jira project update --generate-json
 ```
 
-`--project-key` identifies the project to update; `--key` is the new key value.
+`--project-key` identifies the project to update; `--key` is the new key value. Only `key, name, description, lead-email, url` can be updated. Workflow, issue-type and permission scheme changes still need REST.
 
 ### archive / restore / delete
 
 ```bash
-acli jira project archive --key "TEAM"
-acli jira project restore --key "TEAM"
-acli jira project delete --key "TEAM" --yes
+acli jira project archive --key "UPEX"
+acli jira project restore --key "UPEX"
+acli jira project delete --key "UPEX" --yes
 ```
 
 ## <a id="boards"></a>Boards (`acli jira board`)
 
-Subcommands: `search`, `list-sprints`.
+Subcommands: `create`, `delete`, `get`, `list-projects`, `list-sprints`, `search`.
 
 ### search
 
 ```bash
 acli jira board search
 acli jira board search --name "team" --type scrum
-acli jira board search --project TEAM --paginate --csv
+acli jira board search --project UPEX --paginate --csv
 ```
 
 Flags:
@@ -104,11 +105,63 @@ Flags:
 | `--name`     | Case-insensitive partial match                                         |
 | `--type`     | `scrum` · `kanban` · `simple`                                          |
 | `--project`  | Project key filter                                                     |
-| `--filter`   | Saved filter ID (**not supported for next-gen / team-managed boards**) |
-| `--orderBy`  | `name` · `-name` · `+name`                                             |
+| `--filter`   | Saved filter ID (not supported for next-gen / team-managed boards)     |
+| `--order-by` | `name` · `-name` · `+name` (kebab-case, not `--orderBy`)               |
 | `--private`  | Include private boards (name/type filters ignored when set)            |
 | `--limit`    | Default **50**                                                         |
 | `--paginate` | Pull all pages                                                         |
+
+### get
+
+```bash
+# Fetch a single board by ID
+acli jira board get --id 123 --json
+```
+
+### create
+
+```bash
+# Scrum board scoped to one project, sourced from a saved filter
+acli jira board create \
+  --name "UPEX Scrum" \
+  --type scrum \
+  --filter-id 10001 \
+  --location-type project \
+  --project UPEX \
+  --json
+
+# Kanban board scoped to a user's location
+acli jira board create \
+  --name "Personal Kanban" \
+  --type kanban \
+  --filter-id 10042 \
+  --location-type user
+```
+
+Flags:
+
+| Flag              | Meaning                                                   |
+| ----------------- | --------------------------------------------------------- |
+| `--name`          | Board name (required)                                     |
+| `--type`          | `scrum` · `kanban`                                        |
+| `--filter-id`     | Saved filter that defines what the board shows (required) |
+| `--location-type` | `project` · `user`                                        |
+| `--project`       | Project key when `--location-type project`                |
+| `--json`          | Emit the created board as JSON                            |
+
+### delete
+
+```bash
+# Single or multiple board IDs (comma-separated)
+acli jira board delete --id 123,124,125 --yes
+```
+
+### list-projects
+
+```bash
+# All projects associated with a board
+acli jira board list-projects --id 123 --paginate --json
+```
 
 ### list-sprints
 
@@ -127,7 +180,56 @@ acli jira board list-sprints --id 123 --paginate --csv
 
 ## <a id="sprints"></a>Sprints (`acli jira sprint`)
 
-Only subcommand: `list-workitems`.
+Subcommands: `create`, `delete`, `list-workitems`, `update`, `view`.
+
+### create
+
+```bash
+# Minimum: name + board
+acli jira sprint create --name "Sprint 42" --board 6 --json
+
+# Full sprint with start/end and goal
+acli jira sprint create \
+  --name "Sprint 42" \
+  --board 6 \
+  --start "2026-05-01T09:00:00.000-0300" \
+  --end "2026-05-15T18:00:00.000-0300" \
+  --goal "Ship the OAuth refresh flow"
+```
+
+Flags: `--name` (required), `--board` (required), `--start`, `--end`, `--goal`, `--json`. Dates are ISO-8601 with offset.
+
+### view
+
+```bash
+acli jira sprint view --id 42 --json
+```
+
+### update
+
+```bash
+# Move sprint to active state
+acli jira sprint update --id 42 --state active
+
+# Close out and set the actual completion date
+acli jira sprint update --id 42 --state closed --complete-date "2026-05-15T18:00:00.000-0300"
+
+# Adjust dates and goal mid-sprint
+acli jira sprint update --id 42 \
+  --end "2026-05-17T18:00:00.000-0300" \
+  --goal "Updated goal: ship OAuth + audit log"
+```
+
+Flags: `--id` (required), `--name`, `--goal`, `--state` (`future` · `active` · `closed`), `--start`, `--end`, `--complete-date`, `--board`, `--json`.
+
+### delete
+
+```bash
+# Single or batch (comma-separated IDs)
+acli jira sprint delete --id 41,42,43 --yes
+```
+
+### list-workitems
 
 ```bash
 acli jira sprint list-workitems --sprint 42 --board 6
@@ -142,11 +244,11 @@ acli jira sprint list-workitems \
 
 Both `--sprint` (sprint ID, integer) and `--board` (board ID, integer) are required.
 
-**Adding items to a sprint is NOT supported by `acli`.** See `references/gotchas.md` for the REST fallback.
+`acli` cannot add individual work items to a sprint (see `references/gotchas.md` for the REST fallback). It can create, update and close the sprint itself, but it cannot move tickets in or out of one.
 
 ## <a id="filters"></a>Filters (`acli jira filter`)
 
-Subcommands: `list`, `search`, `add-favourite`, `change-owner`.
+Subcommands: `add-favourite`, `change-owner`, `get`, `get-columns`, `list`, `reset-columns`, `search`, `update`.
 
 ### list
 
@@ -161,6 +263,16 @@ acli jira filter list --favourite
 acli jira filter list --my --json
 ```
 
+### get
+
+```bash
+# Single filter detail
+acli jira filter get --id 10001 --json
+
+# Open in browser
+acli jira filter get --id 10001 --web
+```
+
 ### search
 
 ```bash
@@ -171,11 +283,49 @@ acli jira filter search --name "release" --owner "user@example.com" --csv --pagi
 
 Search params are ANDed. Default limit **30**. `--paginate` to bypass.
 
-### add-favourite / change-owner
+### add-favourite
 
 ```bash
-acli jira filter add-favourite --id 10001
+acli jira filter add-favourite --filter-id 10001
+```
+
+The flag is `--filter-id`, not `--id`. It is the only filter subcommand with that exception: `change-owner`, `update` and `reset-columns` all use `--id`.
+
+### change-owner
+
+```bash
+# Single
 acli jira filter change-owner --id 10001 --owner "newowner@example.com"
+
+# Bulk via file (one ID per line)
+acli jira filter change-owner --from-file filter-ids.txt --owner "newowner@example.com" --ignore-errors --json
+```
+
+### update
+
+```bash
+# Update name and description
+acli jira filter update --id 10001 --name "Active sprint" --description "Open issues in active sprint"
+
+# Update the JQL backing the filter
+acli jira filter update --id 10001 --jql "project = UPEX AND sprint in openSprints()"
+
+# Update share / edit permissions (JSON arrays per the Jira REST contract)
+acli jira filter update --id 10001 --share-permissions '[{"type":"project","projectId":"10000"}]'
+```
+
+Flags: `--id` (required), `--name`, `--description`, `--jql`, `--share-permissions`, `--edit-permissions`, `--json`.
+
+### get-columns / reset-columns
+
+A filter can override the default issue-list columns in Jira's UI. These two commands inspect and reset that override.
+
+```bash
+# Inspect (--key takes a filter ID despite the flag name)
+acli jira filter get-columns --key 10001 --json
+
+# Reset to the default project / global columns
+acli jira filter reset-columns --id 10001
 ```
 
 ## <a id="dashboards"></a>Dashboards (`acli jira dashboard`)
@@ -190,7 +340,14 @@ acli jira dashboard search --paginate --csv
 
 ## <a id="fields"></a>Custom fields (`acli jira field`)
 
-Subcommands: `create`, `delete`, `cancel-delete`.
+Subcommands: `cancel-delete`, `create`, `delete`, `update`.
+
+> **What this group does and does not do**:
+>
+> - It manages custom-field definitions at the site/admin level: the schema, meaning name, type, description and searcher.
+> - It does not manage custom-field values on individual work items. Use `workitem create --from-json` with `additionalAttributes` for those (even that has limits; see `references/workitem.md` §Custom fields).
+> - It has no `list`, `get`, `view` or `search` subcommand. To enumerate all custom fields on a site, fall back to REST `GET /rest/api/3/field`, or `cat .agents/jira-fields.json` if `bun run jira:sync-fields` has been run.
+> - It cannot manage select/dropdown options of an existing field. To add or remove options, fall back to REST `/rest/api/3/field/{fieldId}/option`.
 
 ### create
 
@@ -203,16 +360,18 @@ acli jira field create \
 acli jira field create \
   --name "Priority Level" \
   --type "com.atlassian.jira.plugin.system.customfieldtypes:select" \
-  --searcherKey "com.atlassian.jira.plugin.system.customfieldtypes:multiselectsearcher"
+  --searcher-key "com.atlassian.jira.plugin.system.customfieldtypes:multiselectsearcher"
 
-# Date picker
+# Date picker with description
 acli jira field create \
   --name "Release Date" \
   --type "com.atlassian.jira.plugin.system.customfieldtypes:datepicker" \
   --description "The planned release date"
 ```
 
-`--type` takes the Atlassian field-type key, **not** a friendly name. Common values:
+Flags: `--name`, `--type`, `--searcher-key` (kebab-case, not `--searcherKey`), `--description`, `--json`.
+
+`--type` takes the Atlassian field-type key, not a friendly name. Common values:
 
 | Friendly name        | Type key                                                            |
 | -------------------- | ------------------------------------------------------------------- |
@@ -220,15 +379,43 @@ acli jira field create \
 | Paragraph            | `com.atlassian.jira.plugin.system.customfieldtypes:textarea`        |
 | Number               | `com.atlassian.jira.plugin.system.customfieldtypes:float`           |
 | Date picker          | `com.atlassian.jira.plugin.system.customfieldtypes:datepicker`      |
+| Datetime picker      | `com.atlassian.jira.plugin.system.customfieldtypes:datetime`        |
 | Select list (single) | `com.atlassian.jira.plugin.system.customfieldtypes:select`          |
 | Select list (multi)  | `com.atlassian.jira.plugin.system.customfieldtypes:multiselect`     |
 | Checkbox             | `com.atlassian.jira.plugin.system.customfieldtypes:multicheckboxes` |
 | User picker (single) | `com.atlassian.jira.plugin.system.customfieldtypes:userpicker`      |
+| User picker (multi)  | `com.atlassian.jira.plugin.system.customfieldtypes:multiuserpicker` |
+| Cascading select     | `com.atlassian.jira.plugin.system.customfieldtypes:cascadingselect` |
 | URL                  | `com.atlassian.jira.plugin.system.customfieldtypes:url`             |
 | Labels               | `com.atlassian.jira.plugin.system.customfieldtypes:labels`          |
 
 The full catalog is available in Jira's field-type admin UI.
 
+### update
+
+```bash
+# Rename a custom field
+acli jira field update --id customfield_10122 --name "Updated Field Name"
+
+# Update description and searcher
+acli jira field update --id customfield_10122 \
+  --description "Now used for the audit-log link" \
+  --searcher-key "com.atlassian.jira.plugin.system.customfieldtypes:textsearcher"
+
+# Multi-property update via JSON
+acli jira field update --id customfield_10122 --from-json field-changes.json
+```
+
+Flags: `--id` (required), `--name`, `--description`, `--searcher-key`, `--from-json`, `--json`. Jira itself does not support changing `--type` after creation; to change a field's type, delete and recreate it.
+
 ### delete / cancel-delete
 
-Field deletion is a two-phase operation in Jira (scheduled, then executed). `cancel-delete` undoes a pending deletion if the field has not yet been removed.
+Jira deletes a field in two phases (scheduled, then executed). `cancel-delete` undoes a pending deletion while the field still exists.
+
+```bash
+# Schedule a field for deletion
+acli jira field delete --id customfield_10122
+
+# Cancel before the scheduled deletion runs
+acli jira field cancel-delete --id customfield_10122
+```

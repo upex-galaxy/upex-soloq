@@ -612,8 +612,8 @@ Todos los tests automation siguen KATA.
 
 ### Arquitectura del Sistema
 
-- **[AI-Driven Software Project Blueprint](./docs/ai-driven-software-project-blueprint.md)** - Metodologia completa de 14 fases
-- **[KATA Test Architecture](./docs/kata-test-architecture.md)** - Framework de testing automatizado
+- **AI-Driven Software Project Blueprint** - Metodologia completa de 14 fases
+- **KATA Test Architecture** - Framework de testing automatizado
 
 ### MCP Configuration (Model Context Protocol)
 
@@ -621,17 +621,17 @@ Todos los tests automation siguen KATA.
 
 **Configuracion Esencial**:
 
-1. **[MCP - Guia General](./docs/mcp-config-general.md)**
+1. **MCP - Guia General** (`docs/mcp/mcp-configuration-guide.md`)
    - Conceptos fundamentales
    - Tipos de transporte (stdio, HTTP, SSE)
    - Seguridad y autenticacion
 
 **Configuracion por Herramienta** (elige la tuya):
 
-- **[Claude Code](./docs/mcp-config-claudecode.md)** - CLI de Anthropic
-- **[Gemini CLI](./docs/mcp-config-geminicli.md)** - CLI de Google
-- **[GitHub Copilot CLI](./docs/mcp-config-copilotcli.md)** - CLI de GitHub
-- **[VS Code + Copilot](./docs/mcp-config-vscode.md)** - Integracion en editor
+- **Claude Code** (`docs/setup/mcp/claude-code.md`) - CLI de Anthropic
+- **Gemini CLI** (`docs/setup/mcp/gemini-cli.md`) - CLI de Google
+- **GitHub Copilot CLI** (`docs/setup/mcp/copilot-cli.md`) - CLI de GitHub
+- **VS Code + Copilot** (`docs/setup/mcp/vscode.md`) - Integracion en editor
 
 **Quick Start MCP**:
 

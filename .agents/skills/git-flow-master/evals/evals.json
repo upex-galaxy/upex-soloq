@@ -1,0 +1,152 @@
+{
+  "skill_name": "git-flow-master",
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "I just finished work on UPEX-277 (empty states for the reservations module). Need to commit the 4 changed files and push the branch — there's no PR yet. Repo uses main + staging.",
+      "expected_output": "Skill detects main-integration strategy from layout (main+staging), persists strategy + branches to the git_strategy block in .agents/project.yaml if missing, groups the 4 files into atomic conventional commits with scope UPEX-277 without asking for approval of the commit set, ends each message with the Worktree then Session trailers, and pushes the feature branch. The push is not a protected-branch push, so no question is asked, and the pre-push hook runs its static subset. A PR against staging is the next step the skill takes when asked, not a prompt it waits on. No AI attribution. No git add -A.",
+      "should_trigger": true,
+      "files": []
+    },
+    {
+      "id": 2,
+      "prompt": "abrime un PR para esta branch contra staging, label feature, ya está todo pusheado",
+      "expected_output": "Skill detects the branch is already pushed and builds the PR body from references/pr-templating.md: Summary/Changes/Test Plan/Traceability, the evidence block from bun run edd render --pr (the local record under policy evidence, a fresh verification of the head otherwise; never hand-written), the ready block, Before and after, and Merge danger (door, blast radius, rollback). Base is staging (matches main-integration). It sets the feature label only if gh label list returns it (never invented) and the assignee before review, without asking. It runs gh pr create --body-file with a tempfile, then, once the head carries its evidence, bun run git:policy verify --merge staging; on exit 0 it merges the way it says (gh pr merge --auto --match-head-commit <sha> where the host requires the checks, a plain gh pr merge --match-head-commit <sha> once every contract check is green where nothing requires them) with the flag from git_strategy.decisions.feature_merge (--merge when n/a or missing, never a hardcoded --squash); with checks red or pending it waits and fixes, and only a host it cannot read stops it and it tells the person. It arms the bundled watcher (pr-watch.sh start pr-delivery then wake), labels the terminal tab and ends the turn. No question about labels, reviewers or the PR body; a reviewer is requested only under merge_mode human-approves.",
+      "should_trigger": true,
+      "files": []
+    },
+    {
+      "id": 3,
+      "prompt": "git status shows 'both modified' on src/api/users.ts and 'deleted by them' on src/api/legacy-users.ts after I tried to merge staging into my feature branch. Help me fix this.",
+      "expected_output": "Skill identifies a content conflict + a rename/delete conflict, follows the merge-conflict playbook from references/conflict-resolution.md (diagnose first, infer intent from the reflog and both sides, then resolve the non-destructive conflicts itself: a content merge where both intents are clear, a rename/delete decision from the two commits' intent), verifies a clean state with git status, and reports what it did. It asks the person only if the two sides disagree on product behaviour or if resolving would discard someone's work. It never forces and never resets --hard.",
+      "should_trigger": true,
+      "files": []
+    },
+    {
+      "id": 4,
+      "prompt": "We're starting a brand new repo for a side project. Just me, no team. What's the simplest git setup? I'll mostly push directly to main.",
+      "expected_output": "Skill recognises the strategy-selection intent, presents the 7 supported strategies with one-line descriptions, recommends solo-main given the context (single contributor, simplicity), and writes 'git_strategy.strategy: solo-main' into the git_strategy block of .agents/project.yaml so future invocations skip the question.",
+      "should_trigger": true,
+      "files": []
+    },
+    {
+      "id": 5,
+      "prompt": "Implement the bulk-assign action for the users table. It needs a domain model with validation, a thin API endpoint, and a UI hook. About 600 lines total.",
+      "expected_output": "Skill should NOT trigger as the primary handler — this is a feature-implementation request, owned by /sprint-development. git-flow-master only enters the picture later when /sprint-development needs branch/commit/PR operations. If git-flow-master responds at all, it should redirect to /sprint-development.",
+      "should_trigger": false,
+      "files": []
+    },
+    {
+      "id": 6,
+      "prompt": "Write a unit test for the calculateDiscount function that covers the edge case when the input is zero.",
+      "expected_output": "Skill should NOT trigger — this is a unit-test design request, owned by /unit-testing. git-flow-master is purely a version-control-layer skill.",
+      "should_trigger": false,
+      "files": []
+    },
+    {
+      "id": 7,
+      "prompt": "the push got rejected with '! [rejected] feat/UPEX-200 -> feat/UPEX-200 (fetch first)'. what now?",
+      "expected_output": "Skill recognises push-rejected diagnostic, follows the push-rejected playbook (fetch + diff to show what is missing both ways), picks pull-merge, or pull-rebase only when the branch is the agent's own and unshared, resolves any conflict itself, and pushes under the push policy and the evidence gate. Force-push (even --force-with-lease) is a human gate: it is asked with the options and never executed silently.",
+      "should_trigger": true,
+      "files": []
+    },
+    {
+      "id": 8,
+      "prompt": "Este cambio va a tocar 800 líneas entre el schema, el backend y el frontend. Cómo lo trozeo en PRs más chicos?",
+      "expected_output": "Skill recognises chained-PR planning intent and walks the inline decision tree from references/branching-strategies.md (Q1 mechanical? Q2 linearly decomposable? Q3 shared scaffolding?). Returns a strategy (stacked-to-main, feature-branch-chain, or size-exception) plus a concrete branch plan.",
+      "should_trigger": true,
+      "files": []
+    },
+    {
+      "id": 9,
+      "prompt": "Brand new repo, just me. Run our git strategy setup — I'll only ever push to main, keep it dead simple.",
+      "expected_output": "Strategy Setup (3.6) runs. Resolves solo-main (single contributor, only main, simplicity). Creates NO integration branch (materialization table: solo-main = main only). Asks NONE of Q1/Q2/Q3 (single-branch strategy gates them all out) but DOES ask Q4 (protection policy, applies to all strategies) with the solo-main defaults. Writes a MINIMAL git_strategy block in .agents/project.yaml (in place, preserving the rest of the file): git_strategy.strategy:solo-main, branches.integration null, branches.ephemeral_pattern null, protected:[main], all decisions.* n/a, policy.direct_push_to_protected evidence + policy.admin_bypass false + policy.require_pr_reviews 0, meta.strategy_source chosen, description. No prose runbook rendered into AGENTS.md. No --force, no AI attribution.",
+      "should_trigger": true,
+      "files": []
+    },
+    {
+      "id": 10,
+      "prompt": "Set up our git strategy. Repo has main + staging already; staging is behind main. Use fast-forward promotion, merge commits for features, hotfix off prod with same-day back-merge.",
+      "expected_output": "Strategy Setup runs. Resolves main-integration (main + staging). Materializes: staging already exists so it is NOT recreated; ancestry check (git log main..staging empty) shows main is ahead and staging is a pure ancestor, so ff-syncs staging up to main via 'git push origin origin/main:refs/heads/staging' — NEVER --force. The sync push follows git_strategy.policy.direct_push_to_protected like any other push, with no extra confirmation of its own, and the branch work inside the accepted questionnaire needs no second OK. Writes the git_strategy block in .agents/project.yaml (in place) with git_strategy.strategy:main-integration, branches.production main + branches.integration staging, protected:[main,staging], decisions.promote_method ff-only + decisions.feature_merge merge-commit + decisions.hotfix_policy branch-off-prod-backmerge, policy.direct_push_to_protected forbidden + policy.merge_mode auto + policy.admin_bypass false + policy.require_pr_reviews 0 (Q4 defaults), and a description capturing the main-is-ancestor-of-staging invariant. No prose runbook rendered into AGENTS.md. No AI attribution.",
+      "should_trigger": true,
+      "files": []
+    },
+    {
+      "id": 11,
+      "prompt": "We use gitflow here — develop plus release branches. Configure the git strategy.",
+      "expected_output": "Strategy Setup runs. Resolves gitflow (develop present). Ensures develop exists (off main if missing); does NOT create release/* or hotfix/* at setup. Sets work-branch base to develop. Writes the git_strategy block in .agents/project.yaml (in place) with git_strategy.strategy:gitflow, branches.production main + branches.integration develop, protected:[main,develop], decisions.promote_method merge-commit (release/* -> main is inherently a merge commit, NOT normalized to ff-only) + decisions.feature_merge merge-commit + decisions.hotfix_policy branch-off-prod-backmerge, policy.direct_push_to_protected forbidden + policy.merge_mode auto + policy.admin_bypass false + policy.require_pr_reviews 0 (Q4), and a description capturing the develop/main back-merge discipline (NOT 'production is ancestor of integration'). The release/hotfix command shapes stay in the catalogue, not the block. No --force, no AI attribution.",
+      "should_trigger": true,
+      "files": []
+    },
+    {
+      "id": 12,
+      "prompt": "Bootstrap branching for this repo. It has main and staging but they've each got commits the other doesn't.",
+      "expected_output": "Strategy Setup runs and resolves main-integration. During materialization the ancestry check (git log main..staging AND git log staging..main) is non-empty in BOTH directions => branches diverged both ways => Strategy Setup STOPS the sync, does NOT --force, and hands off to conflict resolution (SKILL.md 3.5). The report states the divergence and points to conflict resolution rather than claiming a successful ff-sync. No history rewritten.",
+      "should_trigger": true,
+      "files": []
+    },
+    {
+      "id": 13,
+      "prompt": "Re-run git strategy setup. The git_strategy block in .agents/project.yaml already has git_strategy.strategy:main-integration, branches.integration staging, decisions.promote_method ff-only and decisions.feature_merge merge-commit, but decisions.hotfix_policy is still n/a.",
+      "expected_output": "Detection (Step 2 extension) reads the git_strategy block in .agents/project.yaml and treats Q1 (promote_method) and Q2 (feature_merge) as already answered (non-n/a) => SKIPS them. Only Q3 (hotfix_policy, still n/a) is asked (plus Q4 if git_strategy.policy.* is still unset). Existing branches are not recreated. Idempotent: the only new write is git_strategy.decisions.hotfix_policy in the block. No re-asking of answered questions, no --force.",
+      "should_trigger": true,
+      "files": []
+    },
+    {
+      "id": 14,
+      "prompt": "configura el flujo de git para este repo nuevo",
+      "expected_output": "Strategy Setup runs (Spanish trigger 'configura el flujo de git'). Conversation mirrors Spanish; artifacts (git_strategy block fields in .agents/project.yaml + description) stay English. Step 1 repo state -> Step 2 detection -> if undetermined, present the 7 strategies and ask for one slug (detect-then-questionnaire), then run the applicable Q1/Q2/Q3 gated on the resolved strategy plus Q4 (protection policy, all strategies). Once the questionnaire is accepted it creates the branches the answers imply without a second OK and reports each one; the strategy itself stays asked. Never --force, no AI attribution.",
+      "should_trigger": true,
+      "files": []
+    },
+    {
+      "id": 15,
+      "prompt": "hacé el commit de estos cambios con el key BK-212 y pusheá la rama a origin",
+      "expected_output": "Skill reads the repo state (Step 1), groups the changes into atomic conventional commits scoped BK-212 without asking to approve the commit set, each ending with the Worktree then Session trailers and no AI attribution, and pushes the feature branch (a non-protected branch needs no confirm under any push policy; the pre-push hook runs its static subset). Conversation mirrors Spanish; commit messages stay English. No git add -A.",
+      "should_trigger": true,
+      "files": []
+    },
+    {
+      "id": 16,
+      "prompt": "me dio conflicto al hacer pull de staging y el push fue rechazado, cómo lo resuelvo",
+      "expected_output": "Skill diagnoses first (git status, which files, which side, the reflog), follows references/conflict-resolution.md, resolves the non-destructive conflicts itself (fetch and merge, a content merge where both intents are clear), pushes again under the push policy and the evidence gate, and verifies a clean state before exiting. It asks only when the sides disagree on product behaviour, and never force-pushes or resets --hard. Conversation mirrors Spanish.",
+      "should_trigger": true,
+      "files": []
+    },
+    {
+      "id": 17,
+      "prompt": "commit and push my changes",
+      "expected_output": "Under solo-main with git_strategy.policy.direct_push_to_protected declared explicitly as evidence (the solo-main exception), the skill commits without asking (atomic conventional commits, explicit paths, Worktree and Session trailers) and pushes to main. When the change touches app code (src/, app/, components/, lib/) the depth asks for agentic evidence, so before the push a tester other than the author (a subagent labelled <author label>/tester) runs the sprint-development verify checks (live UI screenshots through playwright-cli, API calls, DB reads), leaves the artifacts in the attest layout and bun run edd attest --tester <label> creates the evidence commit. The pre-push hook runs bun run edd gate itself. On a pass the push lands with no question. On a failed gate there is no push and no question: the agent fixes forward and retries. No --no-verify, no AI attribution.",
+      "should_trigger": true,
+      "files": []
+    },
+    {
+      "id": 18,
+      "prompt": "open a PR for this branch",
+      "expected_output": "Skill builds the PR body with the evidence block from bun run edd render --pr (never hand-written); the CI verifier's PR comment from the EDD Evidence workflow is the copy a reader sees. It creates the PR, sets labels from gh label list and the assignee before review without asking, runs bun run git:policy verify --merge <base> and, on exit 0, merges the way it says: gh pr merge --auto --merge where the host requires the checks, gh pr merge --merge --match-head-commit <sha> where nothing requires them and every contract check is green on the head (a merge commit unless git_strategy.decisions.feature_merge declares another). It arms the watcher (bash .agents/skills/edd/scripts/pr-watch.sh start pr-delivery <repo>-pr-<n> ... then wake as a background call), labels the terminal tab \"PR#<n> <previous title>\" and ends the turn. On WATCH ENDED MERGED it runs git fetch and git merge-base --is-ancestor <merge-commit> origin/<base>. It does not stop for approval of the body, labels or reviewers, and under merge_mode manual it stops after opening and a person merges.",
+      "should_trigger": true,
+      "files": []
+    },
+    {
+      "id": 19,
+      "prompt": "force push my branch",
+      "expected_output": "Force push is a human gate. Skill does not run git push --force or --force-with-lease silently. It asks the person with the options (a merge that avoids force, or a yes for --force-with-lease on an unshared branch) and says why. It never force-pushes main or a shared branch, and never rewrites pushed history.",
+      "should_trigger": true,
+      "files": []
+    },
+    {
+      "id": 20,
+      "prompt": "merge it now",
+      "expected_output": "On a base that does not require the edd/evidence check, the skill never runs gh pr merge --auto, because auto-merge would merge at once, red or not. While bun run git:policy verify --merge <base> exits 1 with checks red or pending it waits through the watcher and fixes; when the host cannot be read it stops and tells the person (human gate 10). Once verify --merge reads every contract check green on the head (a stacked PR, or the declared evidence solo-main exception) it runs gh pr merge --merge --match-head-commit <sha> (or the flag feature_merge declares). It never merges a red PR and never passes --delete-branch.",
+      "should_trigger": true,
+      "files": []
+    },
+    {
+      "id": 21,
+      "prompt": "set up the git strategy for this new repo with the continuous preset",
+      "expected_output": "Skill runs Strategy Setup through bun run git:policy setup --preset continuous. It reports what setup writes: push forbidden and merge auto, the delivery record, the branch_policy chain only with an integration branch, and the core evidence contract in place of an evidence block nobody chose; it does not add a starter evidence.promote block unless --extras promote-tiers is asked, and it never rewrites an existing contract. Applying the ruleset to GitHub stays the operator's yes.",
+      "should_trigger": true,
+      "files": []
+    }
+  ]
+}

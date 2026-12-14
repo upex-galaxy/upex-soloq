@@ -48,3 +48,26 @@ Thumbs.db
 .context/
 .prompts/
 .books/
+
+# ===== Synced from boilerplate v8.8 =====
+# ----- 2026-12-14 (sync) -----
+api/openapi*
+api/.openapi-config.json
+.agents/skills/
+packages/decks/
+.claude/settings.local.json
+docs/mcp/
+.template/
+.pi/*
+!.pi/mcp.json
+!.pi/settings.json
+!.pi/extensions/
+!.pi/skills/
+!.pi/prompts/
+!.pi/themes/
+.playwright-mcp/
+.backups/
+.scratch/
+.session/
+.claude/worktrees/
+guard-manifest.json

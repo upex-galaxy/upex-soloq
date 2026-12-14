@@ -1,0 +1,402 @@
+# Project configuration read by AI agents. VALUES ONLY: every key is documented in
+# .agents/project.schema.yaml, the template this file was seeded from. Edit by hand or
+# run `bun run agents:setup`. `bun run agents:schema --project` lists keys added upstream.
+
+project:
+  project_name: SoloQ
+  project_key: SQ
+  webapp_domain: staging-upexsoloq.vercel.app
+
+backend:
+  backend_repo: .
+  backend_stack: Next.js 16 (App Router, API routes) + Supabase
+  backend_entry: src/app/api
+
+frontend:
+  frontend_repo: .
+  frontend_stack: Next.js 16 + React 19 + TypeScript 5.9 + Tailwind CSS 4 + shadcn/ui + Radix UI
+  frontend_entry: src/app
+  design_md_path: null
+
+database:
+  db_type: Supabase (PostgreSQL)
+
+stack:
+  app_root: .
+  framework: nextjs-app-router
+  package_manager: bun
+  scripts:
+    dev: dev
+    build: build
+    lint: lint:check
+    types: types:check
+    test: test
+    db_types: null
+  database:
+    engine: postgres
+    provider: supabase
+    schema_source: migrations
+    migrations_dir: supabase/migrations
+    migrations_tool: supabase-mcp
+    types_path: src/types/supabase.ts
+  ui:
+    css: tailwind-v4
+    kit: shadcn
+    icons: lucide
+  hosting: vercel
+  ci: github-actions
+  local_build: true
+  test_runner: bun
+  conventions:
+    import_alias: '@/'
+    testid_style: data-testid kebab-case
+    features_root: null
+
+issue_tracker:
+  issue_tracker: Jira
+  issue_tracker_cli: acli
+  atlassian_url: https://upexguild1.atlassian.net
+  github:
+    project_owner: '@me'
+    project_number: null
+    status_field: Status
+    statuses:
+      backlog: Backlog
+      in_progress: In progress
+      in_review: In review
+      on_staging: Staging
+      released: Released
+    releases_dir: .context/releases
+
+trail:
+  enabled: null
+  dir: .context/trail
+
+testing:
+  default_env: local
+  automation_identity:
+    email_var: null
+    password_var: null
+    scope: null
+    per_env: {}
+
+harnesses: [claude, opencode, codex]
+
+git_strategy:
+  strategy: main-integration
+  description: >
+    SoloQ uses `staging` as the long-lived integration branch where feature, fix,
+    and chore PRs merge and trigger staging deploys; `main` is reserved for
+    production releases promoted from `staging`.
+  branches:
+    production: main
+    integration: staging
+    ephemeral_pattern: null
+  protected: [main, staging]
+  decisions:
+    promote_method: merge-commit
+    feature_merge: squash
+    hotfix_policy: via-integration
+  policy:
+    direct_push_to_protected: forbidden
+    merge_mode: auto
+    admin_bypass: false
+    require_pr_reviews: 1
+    accepted_divergences: []
+  branch_prefixes:
+    precedence: [feat, fix, refactor, test, docs, chore]
+    naming_with_key: '{prefix}/{ISSUE-KEY}-{kebab-slug}'
+    naming_without_key: '{prefix}/{kebab-slug}'
+  meta:
+    setup_version: 1
+    created: '2026-12-14'
+    policy_verified: null
+    policy_source: declared
+    strategy_source: chosen
+
+decision_authority:
+  product: escalate
+
+autonomous_delivery:
+  enabled: false
+  modes: [story, bug, discovery]
+  caps:
+    story: 1
+    bug: 3
+    discovery: 0
+    discovery_definitions: 2
+  lock_staleness_minutes: 90
+  automation_gh_account: null
+  migrations: confirm
+  isolation: worktree
+  context_budget:
+    handoff_checkpoint: every-phase
+    stop_at_remaining_pct: 20
+  report_channel: null
+  escalation_channel: null
+  escalation_log: .session/autonomous-delivery/escalation-log.md
+
+orchestration:
+  max_workers: 3
+  default_agent: claude
+  default_model: claude-sonnet-5-5
+  default_effort: medium
+  conductor_model: claude-opus-5-5
+  conductor_effort: high
+  subagent_model: sonnet
+  permission_modes:
+    conductor: auto
+    worker: bypass
+    subagent: inherit
+  model_overrides:
+    - topics: [security, auth, migration, rollback, architecture]
+      tier: worker
+      model: claude-opus-5-5
+      effort: high
+  orchestrator_name: Orca
+  orchestrator_cli: orca
+
+updater:
+  protected_paths:
+    - '.context/PBI/README.md'
+    - '.context/PRD/README.md'
+    - '.context/README.md'
+    - '.context/SRS/README.md'
+    - '.env.example'
+    - '.vscode/extensions.json'
+    - '.vscode/settings.json'
+    - 'docs/README.md'
+    - 'docs/architectures/README.md'
+    - 'docs/architectures/supabase-nextjs/README.md'
+    - 'docs/architectures/supabase-nextjs/auth-tokens.md'
+    - 'docs/architectures/supabase-nextjs/connection-setup.md'
+    - 'docs/architectures/supabase-nextjs/troubleshooting.md'
+    - 'docs/mcp/README.md'
+    - 'docs/methodology/IQL-methodology.md'
+    - 'docs/methodology/README.md'
+    - 'docs/methodology/early-game-testing.md'
+    - 'docs/methodology/jira-platform.md'
+    - 'docs/methodology/late-game-testing.md'
+    - 'docs/methodology/mid-game-testing.md'
+    - 'docs/setup/README.md'
+    - 'docs/setup/jira-setup-guide.md'
+    - 'docs/setup/mcp/README.md'
+    - 'docs/setup/mcp/claude-code.md'
+    - 'docs/setup/mcp/copilot-cli.md'
+    - 'docs/setup/mcp/gemini-cli.md'
+    - 'docs/setup/mcp/vscode.md'
+    - 'docs/workflows/README.md'
+    - 'docs/workflows/environments.md'
+    - 'docs/workflows/git-flow.md'
+    - 'docs/workflows/sync-openapi-guide.md'
+
+evidence:
+  include: [sprint-development]
+  static:
+    - { id: lint, cmd: bun run lint:check, where: [pre-push, ci] }
+    - { id: types, cmd: bun run types:check, where: [ci] }
+    - { id: unit, cmd: bun run test, where: [ci] }
+    - { id: repo-gates, cmd: bun run repo:gates, where: [ci] }
+  agentic:
+    - id: app-screens
+      kind: screenshots
+      tool: playwright-cli
+      envs: [local]
+      min_depth: light
+      paths:
+        [
+          'app/**',
+          'src/**',
+          'components/**',
+          'lib/**',
+          'middleware.ts',
+          'supabase/migrations/**',
+          '**/*.css',
+          '**/*.scss',
+          'styles/**',
+          'DESIGN.md',
+        ]
+    - id: gate-tests
+      kind: test-run
+      tool: bun
+      envs: [local]
+      min_depth: standard
+      cmd: bun test --parallel --pass-with-no-tests ./scripts ./cli --reporter=junit --reporter-outfile={out}/junit.xml
+      paths:
+        [
+          '.github/workflows/**',
+          '.husky/**',
+          'scripts/edd.ts',
+          'scripts/lib/edd/**',
+          'scripts/git-policy.ts',
+          '.agents/edd/**',
+          'CODEOWNERS',
+          '.agents/skills/*/evidence.yaml',
+          '**/eslint.config*',
+          '*-eslint-plugin.js',
+          '**/tsconfig*.json',
+          '**/.prettierrc*',
+          '**/prettier.config.*',
+          '**/.prettierignore',
+          '**/.editorconfig',
+          '**/bunfig.toml',
+          '**/.oxlintrc*.json',
+          'supabase/migrations/**',
+          '.agents/project.yaml',
+          '**/package.json',
+          '**/package.yaml',
+        ]
+    - id: data-and-api
+      kind: api-calls
+      tool: db-mcp
+      envs: [local]
+      min_depth: deep
+    - id: changed-tests
+      kind: test-run
+      tool: bun
+      envs: [local]
+      min_depth: standard
+      cmd: bun test {changed} --reporter=junit --reporter-outfile={out}/junit.xml
+      paths: ['**/*.test.ts', '**/*.test.tsx', '**/*.spec.ts', '**/*.spec.tsx', 'tests/**']
+  depth:
+    default: none
+    rules:
+      - {
+          paths:
+            [
+              'supabase/migrations/**',
+              'middleware.ts',
+              'src/middleware.ts',
+              'app/api/auth/**',
+              'src/app/api/auth/**',
+            ],
+          depth: deep,
+        }
+      - {
+          paths:
+            [
+              '.github/workflows/**',
+              '.husky/**',
+              'scripts/edd.ts',
+              'scripts/lib/edd/**',
+              'scripts/git-policy.ts',
+              '.agents/edd/**',
+              'CODEOWNERS',
+              '.agents/skills/*/evidence.yaml',
+              '**/eslint.config*',
+              '*-eslint-plugin.js',
+              '**/tsconfig*.json',
+              '**/.prettierrc*',
+              '**/prettier.config.*',
+              '**/.prettierignore',
+              '**/.editorconfig',
+              '**/bunfig.toml',
+              '**/.oxlintrc*.json',
+            ],
+          depth: standard,
+        }
+      - { paths: ['**/*.css', '**/*.scss', 'styles/**', 'DESIGN.md'], depth: light }
+      - {
+          paths: ['**/*.md', 'docs/**', '.agents/instructions/**', '.agents/skills/**'],
+          depth: none,
+        }
+      - { paths: ['app/**', 'src/**', 'components/**', 'lib/**', 'tests/**'], depth: standard }
+  human:
+    paths:
+      - '.github/workflows/**'
+      - '.husky/**'
+      - 'scripts/edd.ts'
+      - 'scripts/lib/edd/**'
+      - 'scripts/git-policy.ts'
+      - '.agents/edd/**'
+      - 'CODEOWNERS'
+      - '.agents/skills/*/evidence.yaml'
+      - '**/eslint.config*'
+      - '*-eslint-plugin.js'
+      - '**/tsconfig*.json'
+      - '**/.prettierrc*'
+      - '**/prettier.config.*'
+      - '**/.prettierignore'
+      - '**/.editorconfig'
+      - '**/bunfig.toml'
+      - '**/.oxlintrc*.json'
+      - 'supabase/migrations/**'
+    keys:
+      [
+        evidence,
+        git_strategy.strategy,
+        git_strategy.branches,
+        git_strategy.protected,
+        git_strategy.policy,
+        autonomous_delivery.migrations,
+      ]
+  review:
+    bot: null
+    max_rounds: 2
+  record:
+    artifact_retention_days: 30
+
+checks:
+  mcp_parity:
+    mode: strict
+    relay: {}
+    unrelayed: {}
+  hooks:
+    scope: full
+  vars_check:
+    skip_paths:
+      - .context/guidelines/TAE/tms-integration.md
+  docs_check:
+    include: []
+    exclude: []
+
+secrets:
+  provider: local
+  onepassword:
+    vault: null
+    account: null
+    auth: app
+
+external_consumers:
+  - automation_identity
+  - decision_authority
+  - product
+  - autonomous_delivery
+  - enabled
+  - modes
+  - caps
+  - lock_staleness_minutes
+  - automation_gh_account
+  - migrations
+  - isolation
+  - context_budget
+  - report_channel
+  - escalation_channel
+  - escalation_log
+  - updater
+  - protected_paths
+  - provider
+  - onepassword
+  - strategy_source
+  - default_env
+  - permission_modes
+  - model_overrides
+  - orchestrator_skills
+  - design_md_path
+  - include
+  - static
+  - agentic
+  - depth
+  - human
+  - review
+  - record
+
+environments:
+  local:
+    web_url: http://localhost:3000
+    api_url: http://localhost:3000/api
+    db_project_ref: czuusjchqpgvanvbdrnz
+  staging:
+    web_url: https://staging-upexsoloq.vercel.app
+    api_url: https://staging-upexsoloq.vercel.app/api
+    db_project_ref: czuusjchqpgvanvbdrnz

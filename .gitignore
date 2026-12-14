@@ -65,7 +65,6 @@ Thumbs.db
 .context/mcp/outputs
 
 # ===== MCP Configuration (contain secrets - DO NOT COMMIT) =====
-.mcp.json
 .mcp.catalog.json
 *.catalog.json
 .mcpservers.json
@@ -83,3 +82,56 @@ dbhub.toml
 
 # Fix session progress (local tracking, not pushed)
 .context/FIX-SESSION-PROGRESS.md
+
+# ===== Synced from boilerplate v8.8 =====
+# ----- 2026-12-14 (sync) -----
+.atl/
+.husky/_/
+storage-state-*.json
+.playwright/profiles/
+*storage-state*.json
+*storageState*.json
+*.cookies
+cookies.txt
+*.har
+.envrc
+.envrc.local
+.direnv/
+.windsurf/
+.cursor/
+.claude/scheduled_tasks.lock
+.claude/skills
+.claude/worktrees/
+.mcp.local.json
+opencode.local.jsonc
+dbhub.local.toml
+.scratch/
+.session/
+.template/installer.state.json
+.template/claude-md.upstream.sha
+.template/upstream-sha/
+.template/pre-agents-migration/
+.template/doctrine-ledger.json
+.template/last-apply.json
+.pi/*
+!.pi/mcp.json
+!.pi/settings.json
+!.pi/SYSTEM.md
+!.pi/APPEND_SYSTEM.md
+!.pi/extensions/
+!.pi/skills/
+!.pi/prompts/
+!.pi/themes/
+/.agents/prompts/
+.refcheckrc.toml
+.agents/skills/*-workspace/
+!skills.lock.json
+!**/skills.lock.json
+!.context/PBI/README.md
+!.context/PBI/templates/
+.context/trail/**
+!.context/trail/*/
+!.context/trail/*/metadata.yml
+!.context/trail/*/plan.md
+!.context/trail/*/results.md
+!.context/trail/*/decisions.json

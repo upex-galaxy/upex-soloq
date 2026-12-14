@@ -1,0 +1,126 @@
+# ============================================
+# EDD - Contract checks (one check per evidence contract id)
+# ============================================
+# Purpose: post one check per `ci` id of the evidence contract
+# (evidence.static in .agents/project.yaml), named by the id, so a ruleset can
+# require it beside edd/evidence (`bun run git:policy plan` lists them). The
+# ids and the command each job runs come from the contract at the base commit,
+# through `bun scripts/edd.ts check --list` and `bun scripts/edd.ts check <id>`,
+# not from this file.
+#
+# This workflow travels to every project scaffolded from the boilerplate (ci.yml
+# does not), so a project's required checks have a job that posts them.
+#
+# A static cmd may write to {out} (a junit.xml, for example): the job uploads
+# that folder as edd-static-<id>-<head sha>, and an agentic check that declares
+# `from_static: <id>` is judged from it by edd-judge.yml instead of EDD Run
+# running the same suite again. On a pull request this job checks out GitHub's
+# merge of the head into the base, not the head itself.
+
+name: EDD Contract Checks
+run-name: ${{ github.actor }} triggered EDD Contract Checks on ${{ github.ref_name }}
+
+on:
+  push:
+    branches:
+      - '**'
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  ContractIds:
+    name: contract ids
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      ids: ${{ steps.ids.outputs.ids }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version: 1.4.4
+
+      - name: Install dependencies
+        run: bun install --frozen-lockfile
+
+      - name: Contract ids
+        id: ids
+        env:
+          EDD_BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          if [ -f scripts/edd.ts ]; then
+            ids=$(bun scripts/edd.ts check --list)
+            echo "ids=$ids" >> "$GITHUB_OUTPUT"
+          else
+            echo 'ids=[]' >> "$GITHUB_OUTPUT"
+          fi
+
+  ContractChecks:
+    # One check per ci id of the evidence contract (evidence.static in
+    # .agents/project.yaml), named by the id so a ruleset can require it. The
+    # ids and each command come from the contract at the base commit, not from
+    # this file. The only job-level skip is a contract with no ci id: a skipped
+    # job reports success to a required check, and then none is required.
+    needs: ContractIds
+    if: needs.ContractIds.outputs.ids != '[]'
+    name: ${{ matrix.id }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        id: ${{ fromJSON(needs.ContractIds.outputs.ids) }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version: 1.4.4
+
+      - name: Install dependencies
+        run: bun install --frozen-lockfile
+
+      # repo:check runs agents:compat:check, which expects the gitignored
+      # .claude/skills symlink a workstation has. Only the link is made here:
+      # `bun run agents:compat` would also repair what the check exists to catch.
+      - name: Workstation alias
+        if: matrix.id == 'repo-gates'
+        run: |
+          if [ -d .agents/skills ] && [ ! -e .claude/skills ]; then
+            mkdir -p .claude
+            ln -s ../.agents/skills .claude/skills
+          fi
+
+      - name: Contract check
+        env:
+          CHECK_ID: ${{ matrix.id }}
+          EDD_BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          if [ -f scripts/edd.ts ]; then
+            out="$RUNNER_TEMP/edd-static/$CHECK_ID"
+            mkdir -p "$out"
+            bun scripts/edd.ts check "$CHECK_ID" --out "$out"
+          else
+            echo "scripts/edd.ts is not in this checkout: $CHECK_ID has nothing to run"
+          fi
+
+      - name: Upload what the check wrote to {out}
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: edd-static-${{ matrix.id }}-${{ github.event.pull_request.head.sha || github.sha }}
+          path: ${{ runner.temp }}/edd-static/${{ matrix.id }}
+          include-hidden-files: true
+          if-no-files-found: ignore
+          retention-days: 30

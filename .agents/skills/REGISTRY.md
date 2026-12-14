@@ -1,6 +1,6 @@
 # Skill Registry (auto-generated)
 
-> Generated: `2026-12-14T21:47:24.334Z`
+> Generated: `2026-12-14T22:19:55.163Z`
 > Generator: `bun scripts/build-skill-registry.ts`
 > Protocol: `.agents/skills/agentic-dev-core/references/skill-resolver.md`
 
@@ -316,17 +316,17 @@ Skills indexed: 25
 
 ## Skill: jungla
 
-**Purpose**: El Jungla, the Forward-Deployed Engineer (FDE) of this repo: a day-long conductor session (6:00-21:00 ART) that is half product owner, ha...
+**Purpose**: El Jungla, the Forward-Deployed Engineer (FDE) of this repo: a day-long conductor session (6:00-21:00 ART) running on OpenCode free/cheap...
 
 **Compact Rules**:
 - **The checkout is shared with the owner.** Stage explicit paths only (never `git add -A` / `.`), never a global discard (Critical Rule #13), read `git status` before every commit, and fast-forward `staging` only on a clean tree.
-- **A ticket-keyed story or defect ships as ONE PR from a worker's own worktree** (Bunkai rule ONE-PR-PER-STORY). Direct commits on `staging` are only for hotfixes with no ticket, urgent breakage, and the Jungla's own process files. Nothing ever goes to `main`.
+- **A ticket-keyed story or defect ships as ONE PR from a worker's own worktree targeting `staging`.** Direct commits on `staging` are only for hotfixes with no ticket, urgent breakage, and the Jungla's own process files. Nothing ever goes to `main`.
 - **Git is the source of truth; Jira is a hint** (`/autonomous-delivery`). A story moves to Ready For Release only when its code is an ancestor of `origin/staging` after a fresh `git fetch`; an Open defect whose fix is already on `origin/staging` is a status lag, not a bug to fix again.
 - **Students are reached only through the tutor bridge** (`~/.upex/bridges/tutor-jungla.md`): never Slack to a student, never a Jira comment addressed to a student unless the owner enabled it.
-- **Owners only, in the Jungla channel as the Aurora bot** (`scripts/slack.sh`) for the day's close, reports and failures, never with the claude.ai Slack connector.
+- **Owners only, in the Jungla channel as the Aurora bot** (`scripts/slack.sh`) for the day's close, reports and failures, never with an owner-authenticated Slack connector.
 - **Owner decisions and actions go to the Aurora bot as Orca items** (money, accounts, credentials, security risk, irreversible actions, promotion to `main`, vetoes with a deadline): one decision per `orca orchestration send --to bot:Aurora --type question`. Approval is the owner's own answer, read with `orca bot item show <n>` and shown as Owner; Aurora's summary is not enough, an unreadable item or no answer means do not execute. Never send a secret.
 - **One heavy worker at a time** (the owner's machine overloads). A second gank waits in `state.json` `ganks`.
-- **Delegated work runs in the cloud** (D11): no new local worktree; local fallback only with the owner's yes (`references/cloud-delegation.md`).
+- **Delegated work runs on OpenCode free/cheap agent** in an isolated worktree born from `origin/staging` to save frontier tokens (`references/delegation.md`).
 - **Never end a turn without the watcher running in the background**, except at the final close (`aurora-close.sh`). Never wait with `sleep` or a loop of your own.
 - **No personal data in any file** (state, journal, briefs, bridge files): a Slack thread ts or a Jira key identifies the person.
 

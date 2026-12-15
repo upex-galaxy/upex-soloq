@@ -1,10 +1,11 @@
 import { NextResponse } from 'next/server';
 import { createServerFromRequest } from '@/lib/supabase/server';
 import { z } from 'zod';
+import { paymentMethodTypeSchema } from '@/lib/validations/payment-method';
 
 const createPaymentSchema = z.object({
   amount_received: z.number().positive('El monto debe ser mayor a 0'),
-  payment_method: z.string().min(1, 'El método de pago es requerido'),
+  payment_method: paymentMethodTypeSchema,
   payment_date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Fecha inválida (YYYY-MM-DD)'),
   notes: z.string().optional().nullable(),
   reference: z.string().optional().nullable(),

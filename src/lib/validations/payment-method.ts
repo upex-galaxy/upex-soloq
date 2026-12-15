@@ -51,8 +51,16 @@ export const otherValueSchema = z.object({
 // Form Schema (top-level fields + dynamic value)
 // =============================================================================
 
+export const paymentMethodTypeSchema = z.enum([
+  'bank_transfer',
+  'paypal',
+  'mercado_pago',
+  'cash',
+  'other',
+] as const);
+
 export const paymentMethodFormSchema = z.object({
-  type: z.enum(['bank_transfer', 'paypal', 'mercado_pago', 'cash', 'other'] as const),
+  type: paymentMethodTypeSchema,
   label: z.string().min(1, 'Nombre requerido').max(100, 'Máximo 100 caracteres'),
   is_default: z.boolean().default(false),
 });

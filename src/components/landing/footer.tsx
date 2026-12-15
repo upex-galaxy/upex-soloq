@@ -13,10 +13,10 @@ const footerLinks = {
     { label: 'Roadmap', href: '#' },
   ],
   recursos: [
-    { label: 'Blog', href: '#' },
-    { label: 'Guías', href: '#' },
-    { label: 'Ayuda', href: '#' },
-    { label: 'API Docs', href: '#' },
+    { label: 'Guía QA', href: '/qa' },
+    { label: 'API Docs', href: '/api-docu' },
+    { label: 'OpenAPI JSON', href: '/api/openapi.json' },
+    { label: 'Iniciar sesión', href: '/login' },
   ],
   legal: [
     { label: 'Privacidad', href: '/privacy' },
@@ -172,11 +172,11 @@ export function Footer() {
           viewport={{ once: true }}
           transition={{ delay: 0.4 }}
         >
-          <p className="text-sm text-gray-500">
+          <p className="text-sm text-gray-300">
             &copy; {new Date().getFullYear()} SoloQ. Todos los derechos reservados.
           </p>
 
-          <p className="text-sm text-gray-500 flex items-center gap-1.5">
+          <p className="text-sm text-gray-300 flex items-center gap-1.5">
             Hecho con{' '}
             <Heart className="h-4 w-4 text-red-500 fill-red-500" /> para freelancers LATAM
           </p>

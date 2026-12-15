@@ -1,10 +1,3 @@
-/**
- * OpenAPI Registry Configuration
- *
- * Central configuration for generating OpenAPI documentation
- * from Zod schemas. This is the source of truth for the API spec.
- */
-
 import {
   OpenAPIRegistry,
   OpenApiGeneratorV3,
@@ -12,42 +5,25 @@ import {
 } from '@asteasolutions/zod-to-openapi';
 import { z } from 'zod';
 
-// Extend Zod with OpenAPI methods
 extendZodWithOpenApi(z);
 
-// Create the registry instance
 export const registry = new OpenAPIRegistry();
 
-// ============================================================================
-// Security Schemes
-// ============================================================================
-
-// Cookie-based authentication (Supabase session)
 registry.registerComponent('securitySchemes', 'cookieAuth', {
   type: 'apiKey',
   in: 'cookie',
-  name: 'sb-czuusjchqpgvanvbdrnz-auth-token',
-  description: 'Supabase session cookie. Obtained automatically after login via the web app.',
+  name: 'sb-auth-token',
+  description:
+    'Supabase SSR session cookie set automatically after logging in via the SoloQ web app or QA practice entry.',
 });
 
-// API Key authentication (for testing endpoints)
-registry.registerComponent('securitySchemes', 'apiKeyAuth', {
-  type: 'apiKey',
-  in: 'header',
-  name: 'X-API-Key',
-  description: 'API key for testing endpoints. Use environment variable in testing.',
-});
-
-// Bearer token (for cron jobs)
-registry.registerComponent('securitySchemes', 'cronAuth', {
+registry.registerComponent('securitySchemes', 'bearerAuth', {
   type: 'http',
   scheme: 'bearer',
-  description: 'CRON_SECRET token for scheduled job endpoints.',
+  bearerFormat: 'JWT',
+  description:
+    'Supabase Auth access token passed via Authorization: Bearer <access_token> for API clients and automated tests.',
 });
-
-// ============================================================================
-// OpenAPI Document Generator
-// ============================================================================
 
 export function generateOpenAPIDocument() {
   const generator = new OpenApiGeneratorV3(registry.definitions);
@@ -55,46 +31,22 @@ export function generateOpenAPIDocument() {
   return generator.generateDocument({
     openapi: '3.0.3',
     info: {
-      title: 'SoloQ - API',
-      version: '1.0.0',
+      title: 'SoloQ API',
+      version: '1.1.0',
       description: `
 ## Custom API Endpoints
 
-This documentation covers the custom Next.js API endpoints for SoloQ - Invoicing platform for LATAM freelancers.
-
----
+OpenAPI 3.0.3 contract for SoloQ (Invoicing platform for LATAM freelancers).
 
 ## Authentication Methods
 
-### 1. Cookie Auth (Most Endpoints)
-The primary authentication method uses **Supabase session cookies**.
+1. **Cookie Auth (Browser / SSR)**: Sign in via \`/login\` (or staging QA practice entry) so the browser or cookie jar carries the Supabase SSR session cookie.
+2. **Bearer Token (API / KATA)**: Obtain a Supabase Auth JWT and send \`Authorization: Bearer <access_token>\`.
 
-**Cookie name:** \`sb-czuusjchqpgvanvbdrnz-auth-token\`
+## Canonical Spec URLs
 
-**How to test:**
-1. Login via the web app
-2. Copy the auth cookie from DevTools
-3. Add to your API requests
-
-### 2. API Key Auth (Testing)
-Some endpoints accept an API key header for testing.
-
-**Header:** \`X-API-Key: [your-api-key]\`
-
-### 3. Cron Auth (Scheduled Jobs)
-Cron endpoints require Bearer token authorization.
-
-**Header:** \`Authorization: Bearer CRON_SECRET\`
-
----
-
-## Base URLs
-
-| Environment | URL |
-|------------|-----|
-| Development | \`http://localhost:3000/api\` |
-| Staging | \`https://soloq-staging.vercel.app/api\` |
-| Production | \`https://soloq.vercel.app/api\` |
+- \`/api/openapi.json\` (canonical)
+- \`/api/openapi\` (legacy alias)
       `.trim(),
       contact: {
         name: 'UPEX Development Team',
@@ -103,34 +55,33 @@ Cron endpoints require Bearer token authorization.
     },
     servers: [
       {
-        url: 'http://localhost:3000/api',
-        description: 'Development server',
+        url: '/api',
+        description: 'Current origin (recommended for Try It and Preview)',
       },
       {
-        url: 'https://soloq-staging.vercel.app/api',
+        url: 'https://staging-upexsoloq.vercel.app/api',
         description: 'Staging server',
       },
       {
-        url: 'https://soloq.vercel.app/api',
-        description: 'Production server',
+        url: 'http://localhost:3000/api',
+        description: 'Local development server',
       },
     ],
     tags: [
       {
         name: 'Clients',
-        description: 'Client management endpoints',
+        description: 'Client management and invoice history endpoints',
       },
       {
         name: 'Invoices',
-        description: 'Invoice management endpoints',
+        description: 'Invoice lifecycle, numbering, PDF, sending and payment endpoints',
       },
       {
-        name: 'System',
-        description: 'System endpoints (health, openapi)',
+        name: 'Auth',
+        description: 'Public authentication helper endpoints',
       },
     ],
   });
 }
 
-// Re-export z with OpenAPI extensions
 export { z };

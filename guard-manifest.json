@@ -1,0 +1,35 @@
+{
+  "version": "1.0",
+  "features": [
+    {
+      "name": "api-contract",
+      "door": "src/features/api-contract/index.ts",
+      "exports": [
+        "buildOpenApiDocument",
+        "getOpenApiHeaders",
+        "getOpenApiPreflightHeaders"
+      ]
+    },
+    {
+      "name": "clients",
+      "door": "src/features/clients/index.ts",
+      "exports": [
+        "ClientsFeatureResult",
+        "CreateClientResponse",
+        "ListClientsResponse",
+        "createClientForUser",
+        "listClients"
+      ]
+    },
+    {
+      "name": "qa-session",
+      "door": "src/features/qa-session/index.ts",
+      "exports": [
+        "CreateQaPracticeSessionInput",
+        "CreateQaPracticeSessionOutcome",
+        "createQaPracticeSession"
+      ]
+    }
+  ],
+  "warnings": []
+}

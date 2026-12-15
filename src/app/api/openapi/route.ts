@@ -1,30 +1,18 @@
-/**
- * GET /api/openapi
- *
- * Serves the OpenAPI specification for the API.
- * Auto-generated from Zod schemas and always up-to-date.
- */
-
 import { NextResponse } from 'next/server';
-import { generateOpenAPIDocument } from '@/lib/openapi';
+import {
+  buildOpenApiDocument,
+  getOpenApiHeaders,
+  getOpenApiPreflightHeaders,
+} from '@/features/api-contract';
 
 export async function GET() {
   try {
-    const document = generateOpenAPIDocument();
-
+    const document = buildOpenApiDocument();
     return NextResponse.json(document, {
-      headers: {
-        'Access-Control-Allow-Origin': '*',
-        'Access-Control-Allow-Methods': 'GET',
-        'Cache-Control':
-          process.env.NODE_ENV === 'production'
-            ? 'public, max-age=86400, s-maxage=86400'
-            : 'no-cache',
-      },
+      headers: getOpenApiHeaders(),
     });
   } catch (error) {
     console.error('[OpenAPI] Failed to generate document:', error);
-
     return NextResponse.json(
       { error: 'Failed to generate OpenAPI specification' },
       { status: 500 }
@@ -32,14 +20,9 @@ export async function GET() {
   }
 }
 
-// Handle CORS preflight
 export async function OPTIONS() {
   return new NextResponse(null, {
     status: 204,
-    headers: {
-      'Access-Control-Allow-Origin': '*',
-      'Access-Control-Allow-Methods': 'GET, OPTIONS',
-      'Access-Control-Allow-Headers': 'Content-Type',
-    },
+    headers: getOpenApiPreflightHeaders(),
   });
 }

@@ -125,8 +125,8 @@ export function FAQSection() {
               dudas?
             </span>
           </h2>
-          <p className="mt-4 text-lg text-gray-400">
-            Respondemos las preguntas mas comunes sobre SoloQ.
+          <p className="mt-4 text-lg text-slate-200">
+            Respondemos las preguntas más comunes sobre SoloQ.
           </p>
         </motion.div>
 
@@ -170,7 +170,7 @@ export function FAQSection() {
                     exit={{ height: 0, opacity: 0 }}
                     transition={{ duration: 0.3, ease: 'easeInOut' }}
                   >
-                    <div className="px-6 pb-5 text-sm leading-relaxed text-gray-400">
+                    <div className="px-6 pb-5 text-sm leading-relaxed text-slate-200">
                       {item.answer}
                     </div>
                   </motion.div>

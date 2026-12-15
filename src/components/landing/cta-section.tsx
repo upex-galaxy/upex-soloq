@@ -71,7 +71,7 @@ export function CTASection() {
             className="mb-6 inline-flex items-center gap-2 rounded-full bg-white/10 backdrop-blur-sm px-4 py-2 text-sm font-medium text-white/90"
           >
             <Sparkles className="h-4 w-4 text-amber-300" />
-            Más de 10,000 freelancers ya confían en SoloQ
+            Plan gratis disponible para empezar hoy
           </motion.div>
 
           {/* Headline */}
@@ -128,7 +128,7 @@ export function CTASection() {
 
           {/* Trust elements */}
           <motion.div
-            className="mt-8 flex flex-wrap items-center justify-center gap-x-6 gap-y-2 text-sm text-white/70"
+            className="mt-8 flex flex-wrap items-center justify-center gap-x-6 gap-y-2 text-sm text-white/90"
             initial={{ opacity: 0 }}
             whileInView={{ opacity: 1 }}
             viewport={{ once: true }}

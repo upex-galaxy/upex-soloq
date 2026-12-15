@@ -86,6 +86,7 @@
   "license": "ISC",
   "dependencies": {
     "@asteasolutions/zod-to-openapi": "^8.4.0",
+    "@clack/prompts": "^1.8.1",
     "@hookform/resolvers": "^5.2.2",
     "@inquirer/prompts": "^8.1.0",
     "@radix-ui/react-avatar": "^1.1.11",
@@ -124,7 +125,6 @@
   },
   "devDependencies": {
     "@antfu/eslint-config": "^10.0.0",
-    "@clack/prompts": "^1.8.1",
     "@eslint/js": "^9.39.2",
     "@tailwindcss/postcss": "^4.1.18",
     "@types/bun": "^1.3.5",

@@ -4,7 +4,8 @@
 # zero local coding worktrees or heavy builds run on the owner's Mac.
 #
 # Parameterized entirely by jungla.conf (sourcing it from the sibling skill dir):
-#   JUNGLA_CLOUD_BACKEND  - "antigravity-remote" (default) | "claude-cloud"
+#   JUNGLA_CLOUD_BACKEND  - "claude-cloud" (current) | "antigravity-remote"
+#   JUNGLA_CLOUD_MODEL    - model passed to the backend (claude-cloud: claude-sonnet-5-5)
 #   JUNGLA_REMOTE_PROJECT - remote project name/ID (e.g. "upex-soloq")
 #   JUNGLA_REMOTE_REPO    - GitHub repo "<owner>/<repo>" (e.g. "upex-galaxy/upex-soloq")
 #   JUNGLA_BRANCH         - base integration branch for PRs (e.g. "staging")
@@ -31,7 +32,7 @@ SKILL_DIR="$(cd "$(dirname "$0")/.." && pwd)"
 # shellcheck disable=SC1091
 . "$SKILL_DIR/jungla.conf"
 
-BACKEND="${JUNGLA_CLOUD_BACKEND:-antigravity-remote}"
+BACKEND="${JUNGLA_CLOUD_BACKEND:-claude-cloud}"
 REMOTE_PROJECT="${JUNGLA_REMOTE_PROJECT:-}"
 REMOTE_REPO="${JUNGLA_REMOTE_REPO:-}"
 BASE_BRANCH="${JUNGLA_BRANCH:-staging}"
@@ -135,7 +136,7 @@ All cloning, dependency installation, builds, tests, and git operations MUST exe
 2. Read AGENTS.md, .agents/project.yaml, and package.json before editing code.
 3. Implement the ticket according to the brief below. Never commit secrets, tokens, or .env* files. Never push directly to ${BASE_BRANCH} or main.
 4. Install dependencies and run the required verification suite inside this devbox (tests, typecheck, lint, and repo gates declared in package.json).
-5. Commit cleanly on your feature branch, push it to origin, and open ONE pull request targeting ${BASE_BRANCH} via: gh pr create --base "${BASE_BRANCH}". Do not merge the PR.
+5. Commit cleanly on your feature branch, push it to origin, and open ONE pull request targeting ${BASE_BRANCH} via: gh pr create --base "${BASE_BRANCH}" (if gh pr fails behind the cloud proxy, use gh api or the built-in GitHub tools). Do not merge the PR.
 6. End your final response with these exact four lines so the conductor can parse the outcome:
 PR_URL: <https://github.com/${REMOTE_REPO}/pull/... or NONE>
 BRANCH: <feature-branch-name>
@@ -161,7 +162,14 @@ build_agy_args() {
 }
 
 build_claude_cloud_args() {
-  CLAUDE_ARGS=(claude --cloud -p "$PROMPT")
+  CLAUDE_ARGS=(claude)
+  if [ -n "$MODEL" ]; then
+    CLAUDE_ARGS+=(--model "$MODEL")
+  fi
+  if [ -n "$EFFORT" ]; then
+    CLAUDE_ARGS+=(--effort "$EFFORT")
+  fi
+  CLAUDE_ARGS+=(--permission-mode auto --cloud "$PROMPT")
 }
 
 if [ -z "$LOG_FILE" ]; then
@@ -177,6 +185,7 @@ case "$BACKEND" in
       echo "=== DRY RUN: cloud-worker.sh ==="
       echo "Backend:        $BACKEND"
       echo "Ticket:         $TICKET"
+      echo "Model:          ${MODEL:-<default>}"
       echo "Remote project: ${REMOTE_PROJECT:-<default>}"
       echo "Remote repo:    $REMOTE_REPO"
       echo "Base branch:    $BASE_BRANCH"
@@ -299,6 +308,7 @@ PYEOF
       echo "=== DRY RUN: cloud-worker.sh ==="
       echo "Backend:        $BACKEND"
       echo "Ticket:         $TICKET"
+      echo "Model:          ${MODEL:-<default>}"
       echo "Remote repo:    $REMOTE_REPO"
       echo "Base branch:    $BASE_BRANCH"
       echo "Timeout:        ${TIMEOUT_SECONDS}s"
@@ -317,7 +327,14 @@ PYEOF
 
     command -v claude >/dev/null 2>&1 || die "claude CLI not found in PATH"
     mkdir -p "$(dirname "$LOG_FILE")"
-    "${CLAUDE_ARGS[@]}" | tee "$LOG_FILE"
+    # claude --cloud needs a TTY and only creates the session (it exits once the URL prints);
+    # the session keeps running in the cloud, so follow it through the PR or the session URL.
+    if [ "$(uname -s)" = "Darwin" ]; then
+      script -q "$LOG_FILE" "${CLAUDE_ARGS[@]}" </dev/null
+    else
+      script -q -c "$(printf '%q ' "${CLAUDE_ARGS[@]}")" "$LOG_FILE" </dev/null
+    fi
+    grep -Eo 'https://claude\.ai/code/session_[A-Za-z0-9_]+' "$LOG_FILE" | tail -1 | sed 's/^/CLOUD_SESSION_URL=/' || true
     ;;
 
   *)

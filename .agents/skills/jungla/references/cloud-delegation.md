@@ -1,6 +1,8 @@
-# Cloud Delegation (`agy --remote-agent`)
+# Cloud Delegation (`claude --cloud` now, `agy --remote-agent` when Antigravity returns)
 
-Heavy ticket implementation (cloning, `bun install`, builds, typechecks, test suites, lint, and PR creation) can be delegated 100% to a Google-managed Linux cloud devbox through `scripts/cloud-worker.sh`, keeping zero local coding worktrees and zero heavy builds on the owner's Mac.
+> 2026-12-15 (owner decision): Antigravity is out of quota until about 2026-12-19, so the Jungla delegates to `claude-cloud` (`claude --cloud`, Sonnet via `JUNGLA_CLOUD_MODEL`). Do not launch `antigravity-remote` until the owner confirms it is back; the Antigravity notes below stay for then.
+
+Heavy ticket implementation (cloning, `bun install`, builds, typechecks, test suites, lint, and PR creation) can be delegated 100% to a managed Linux cloud devbox (Claude Code cloud now, Antigravity Remote later) through `scripts/cloud-worker.sh`, keeping zero local coding worktrees and zero heavy builds on the owner's Mac.
 
 All per-project values come from `jungla.conf`, so the exact same wrapper and reference drop into sibling guild repositories (`upex-dojo`, `upex-my-mentor`) by editing only `jungla.conf`.
 
@@ -8,8 +10,9 @@ All per-project values come from `jungla.conf`, so the exact same wrapper and re
 
 | Variable | Role | Example (`upex-soloq`) |
 | --- | --- | --- |
-| `JUNGLA_CLOUD_BACKEND` | Cloud execution backend (`antigravity-remote` default, or `claude-cloud` fallback hook) | `"antigravity-remote"` |
-| `JUNGLA_REMOTE_PROJECT` | Antigravity Remote project name or ID passed to `--project` | `"upex-soloq"` |
+| `JUNGLA_CLOUD_BACKEND` | Cloud execution backend (`claude-cloud` current; `antigravity-remote` when Antigravity returns) | `"claude-cloud"` |
+| `JUNGLA_CLOUD_MODEL` | Model passed with `--model` (execution tier: Sonnet) | `"claude-sonnet-5-5"` |
+| `JUNGLA_REMOTE_PROJECT` | Antigravity Remote project name or ID passed to `--project` (kept for when Antigravity returns) | `"upex-soloq"` |
 | `JUNGLA_REMOTE_REPO` | Target GitHub repository (`<owner>/<repo>`) cloned inside the devbox | `"upex-galaxy/upex-soloq"` |
 | `JUNGLA_BRANCH` | Integration base branch targeted by the worker's PR | `"staging"` |
 
@@ -18,7 +21,7 @@ Optional runtime overrides (env vars or CLI flags): `JUNGLA_CLOUD_TIMEOUT` (defa
 ## Usage
 
 ```bash
-# Dry run: print the exact agy --remote-agent command and rendered prompt
+# Dry run: print the exact backend command and rendered prompt
 .agents/skills/jungla/scripts/cloud-worker.sh \
   --ticket SQ-123 \
   --brief-file "$JUNGLA_STATE_DIR/runs/2026-12-14-sq-123/brief.md" \

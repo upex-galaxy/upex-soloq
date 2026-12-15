@@ -23,6 +23,12 @@ import {
 } from '@/components/ui/select';
 import { Textarea } from '@/components/ui/textarea';
 import { useMarkAsPaid } from '@/hooks/invoices';
+import {
+  PAYMENT_NOTES_MAX_LENGTH,
+  createPaymentDateSchema,
+  getLocalToday,
+  paymentNotesSchema,
+} from '@/lib/validations/payment';
 
 interface ConfiguredPaymentMethod {
   type: string;
@@ -71,8 +77,15 @@ export function MarkAsPaidDialog({
 
   const markAsPaid = useMarkAsPaid();
 
+  const dateResult = createPaymentDateSchema(getLocalToday).safeParse(paymentDate);
+  const dateError = dateResult.success ? null : dateResult.error.issues[0]?.message;
+  const notesResult = paymentNotesSchema.safeParse(notes);
+  const notesError = notesResult.success ? null : notesResult.error.issues[0]?.message;
+
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
+
+    if (dateError || notesError) return;
 
     const amount = parseFloat(amountReceived);
     if (isNaN(amount) || amount <= 0) return;
@@ -198,10 +211,16 @@ export function MarkAsPaidDialog({
               type="date"
               value={paymentDate}
               onChange={e => setPaymentDate(e.target.value)}
-              max={new Date().toISOString().split('T')[0]}
+              max={getLocalToday()}
               required
+              aria-invalid={!!dateError}
               data-testid="payment-date-input"
             />
+            {dateError && (
+              <p className="text-sm text-destructive" data-testid="payment-date-error">
+                {dateError}
+              </p>
+            )}
             {invoiceIssueDate && paymentDate && paymentDate < invoiceIssueDate && (
               <div
                 className="flex items-start gap-2 rounded-md border border-yellow-300 bg-yellow-50 p-2 text-sm text-yellow-800 dark:border-yellow-700 dark:bg-yellow-950/30 dark:text-yellow-400"
@@ -218,21 +237,25 @@ export function MarkAsPaidDialog({
             <Textarea
               id="notes"
               value={notes}
-              onChange={e => {
-                if (e.target.value.length <= 500) setNotes(e.target.value);
-              }}
+              onChange={e => setNotes(e.target.value)}
+              aria-invalid={!!notesError}
               placeholder="Referencia de pago, número de transacción, notas..."
               rows={3}
               data-testid="payment-notes-input"
             />
             <div className="flex justify-end">
               <span
-                className={`text-xs ${notes.length >= 450 ? 'text-yellow-600' : 'text-muted-foreground'} ${notes.length >= 500 ? 'text-destructive' : ''}`}
+                className={`text-xs ${notes.length > PAYMENT_NOTES_MAX_LENGTH ? 'text-destructive' : notes.length >= 450 ? 'text-yellow-600' : 'text-muted-foreground'}`}
                 data-testid="payment-notes-counter"
               >
-                {notes.length}/500
+                {notes.length}/{PAYMENT_NOTES_MAX_LENGTH}
               </span>
             </div>
+            {notesError && (
+              <p className="text-sm text-destructive" data-testid="payment-notes-error">
+                {notesError}
+              </p>
+            )}
           </div>
 
           {markAsPaid.isError && (
@@ -252,7 +275,7 @@ export function MarkAsPaidDialog({
             </Button>
             <Button
               type="submit"
-              disabled={markAsPaid.isPending}
+              disabled={markAsPaid.isPending || !!dateError || !!notesError}
               data-testid="confirm-payment-button"
             >
               {markAsPaid.isPending ? (

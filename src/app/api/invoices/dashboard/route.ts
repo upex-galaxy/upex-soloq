@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { createServerFromRequest } from '@/lib/supabase/server';
-import { isInvoiceOverdue } from '@/lib/utils/overdue';
+import { summarizeInvoices } from '@/lib/utils/dashboard-summary';
 import type { DashboardSummary, MonthlyChartData } from '@/lib/types';
 
 interface DashboardResponse {
@@ -38,8 +38,8 @@ export async function GET(request: Request): Promise<NextResponse<DashboardRespo
     }
 
     // Fetch all non-deleted invoices for aggregation (RLS scopes to user).
-    // `due_date` is required because "overdue" is DERIVED (no cron/trigger
-    // ever writes status='overdue'); see src/lib/utils/overdue.ts.
+    // `due_date` is required because "overdue" is partly DERIVED; see
+    // src/lib/utils/overdue.ts.
     const { data: invoices, error: queryError } = await supabase
       .from('invoices')
       .select('total, status, issue_date, due_date, updated_at')
@@ -59,52 +59,7 @@ export async function GET(request: Request): Promise<NextResponse<DashboardRespo
     const monthStart = new Date(currentYear, currentMonth, 1).toISOString();
     const monthEnd = new Date(currentYear, currentMonth + 1, 0, 23, 59, 59, 999).toISOString();
 
-    // Calculate aggregations.
-    //
-    // Overdue is DERIVED from (status='sent' AND due_date < today), matching
-    // `isInvoiceOverdue` used by the invoice list UI. This keeps
-    // dashboard.overdue_* and the list's red-highlighted rows in sync.
-    let pendingTotal = 0;
-    let overdueTotal = 0;
-    let overdueCount = 0;
-    let monthlyPending = 0;
-    const statusCounts = {
-      draft: 0,
-      sent: 0,
-      paid: 0,
-      overdue: 0,
-      cancelled: 0,
-    };
-
-    for (const row of rows) {
-      const status = row.status as keyof typeof statusCounts;
-      const total = row.total ?? 0;
-      const derivedOverdue = isInvoiceOverdue(row.status, row.due_date);
-
-      // status_counts reflects the EFFECTIVE status. A sent-but-past-due
-      // invoice counts as 'overdue', not 'sent', so the tabs on
-      // /invoices (Todas / Enviada / Vencida / ...) add up correctly.
-      if (derivedOverdue) {
-        statusCounts.overdue++;
-      } else if (status in statusCounts) {
-        statusCounts[status]++;
-      }
-
-      // Pending = unpaid & still owed = sent (incl. derived-overdue).
-      if (status === 'sent') {
-        pendingTotal += total;
-
-        // Monthly pending: issued this month and still sent/overdue
-        if (row.issue_date && row.issue_date >= monthStart.split('T')[0] && row.issue_date <= monthEnd.split('T')[0]) {
-          monthlyPending += total;
-        }
-      }
-
-      if (derivedOverdue) {
-        overdueTotal += total;
-        overdueCount++;
-      }
-    }
+    const aggregates = summarizeInvoices(rows, now);
 
     // Paid this month: invoices with status 'paid' and paid_at in current month
     // Filters out paid_at IS NULL so pre-SQ-174 historical rows do not contribute.
@@ -151,12 +106,8 @@ export async function GET(request: Request): Promise<NextResponse<DashboardRespo
     const { percentage: trendPercentage, label: trendLabel } = calculateTrend(currentMonthPaid, lastMonthPaid);
 
     const summary: DashboardSummary = {
-      pending_total: Math.round(pendingTotal * 100) / 100,
-      overdue_total: Math.round(overdueTotal * 100) / 100,
+      ...aggregates,
       paid_this_month: Math.round(paidThisMonth * 100) / 100,
-      overdue_count: overdueCount,
-      status_counts: statusCounts,
-      monthly_pending: Math.round(monthlyPending * 100) / 100,
       trend_percentage: trendPercentage,
       trend_label: trendLabel,
       chart_data: chartData,

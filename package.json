@@ -70,7 +70,7 @@
     "skills:registry:check": "bun scripts/build-skill-registry.ts --check",
     "skills:test": "bun test --pass-with-no-tests ./.agents/skills",
     "sync": "bun cli/update-boilerplate.ts",
-    "test": "bun test --parallel --pass-with-no-tests cli/ scripts/ && bun test --parallel --pass-with-no-tests --cwd .agents/skills/acli/scripts",
+    "test": "bun test --parallel --pass-with-no-tests cli/ scripts/ src/ && bun test --parallel --pass-with-no-tests --cwd .agents/skills/acli/scripts",
     "tooling:lint:check": "bun scripts/tooling-check.ts lint",
     "tooling:types:check": "bun scripts/tooling-check.ts types",
     "types:check": "tsc --noEmit",

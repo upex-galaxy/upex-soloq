@@ -96,7 +96,9 @@ export function useOnboarding(): UseOnboardingReturn {
             businessName: businessProfile.business_name || '',
             contactEmail: businessProfile.contact_email || user.email || '',
             contactPhone: businessProfile.contact_phone || '',
-            address: businessProfile.address || '',
+            address: typeof businessProfile.address === 'string'
+              ? businessProfile.address
+              : (businessProfile.address as Record<string, string> | null)?.street || '',
             logoUrl: businessProfile.logo_url || null,
           }));
         } else {
@@ -162,7 +164,7 @@ export function useOnboarding(): UseOnboardingReturn {
         const { error } = await supabase.from('business_profiles').upsert(
           {
             user_id: user.id,
-            business_name: formData.businessName,
+            business_name: formData.businessName.trim(),
             contact_email: formData.contactEmail,
             contact_phone: formData.contactPhone || null,
             address: formData.address || null,

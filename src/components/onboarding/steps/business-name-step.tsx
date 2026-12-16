@@ -3,7 +3,6 @@
 import { useEffect } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { z } from 'zod';
 import { ArrowRight } from 'lucide-react';
 
 import { Button } from '@/components/ui/button';
@@ -17,18 +16,10 @@ import {
   FormMessage,
   FormDescription,
 } from '@/components/ui/form';
+import { businessNameSchema, type BusinessNameFormData } from '@/lib/validations/business-profile';
 import { OnboardingContainer } from '../onboarding-container';
 import type { OnboardingStep } from '../progress-indicator';
 import type { OnboardingFormData } from '@/hooks/use-onboarding';
-
-const formSchema = z.object({
-  businessName: z
-    .string()
-    .min(2, 'El nombre debe tener al menos 2 caracteres')
-    .max(100, 'El nombre no puede exceder 100 caracteres'),
-});
-
-type FormValues = z.infer<typeof formSchema>;
 
 interface BusinessNameStepProps {
   steps: OnboardingStep[];
@@ -49,8 +40,8 @@ export function BusinessNameStep({
   onNext,
   onFormDataChange,
 }: BusinessNameStepProps) {
-  const form = useForm<FormValues>({
-    resolver: zodResolver(formSchema),
+  const form = useForm<BusinessNameFormData>({
+    resolver: zodResolver(businessNameSchema),
     defaultValues: {
       businessName: formData.businessName,
     },
@@ -61,8 +52,8 @@ export function BusinessNameStep({
     form.reset({ businessName: formData.businessName });
   }, [formData.businessName, form]);
 
-  const onSubmit = async (values: FormValues) => {
-    onFormDataChange({ businessName: values.businessName });
+  const onSubmit = async (values: BusinessNameFormData) => {
+    onFormDataChange({ businessName: values.businessName.trim() });
     await onNext();
   };
 
@@ -85,6 +76,7 @@ export function BusinessNameStep({
                 <FormControl>
                   <Input
                     {...field}
+                    maxLength={100}
                     placeholder="Ej: Diseño Creativo García"
                     autoFocus
                     data-testid="business-name-input"

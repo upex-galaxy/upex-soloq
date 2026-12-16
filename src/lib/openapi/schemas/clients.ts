@@ -134,6 +134,24 @@ export const ListClientsQuerySchema = z
   })
   .openapi('ListClientsQuery');
 
+export const CheckClientEmailRequestSchema = z
+  .object({
+    email: z.string().email().openapi({ example: 'john@validcompany.com' }),
+  })
+  .openapi('CheckClientEmailRequest');
+
+export const CheckClientEmailResponseSchema = z
+  .object({
+    status: z
+      .enum(['ok', 'typo', 'disposable', 'no_mx'])
+      .openapi({ description: 'Deliverability verdict. Lookup failures resolve to ok.' }),
+    suggestion: z
+      .string()
+      .optional()
+      .openapi({ description: 'Corrected address, only when status is typo' }),
+  })
+  .openapi('CheckClientEmailResponse');
+
 // ============================================================================
 // Register Schemas
 // ============================================================================
@@ -145,6 +163,8 @@ registry.register('ClientResponse', ClientResponseSchema);
 registry.register('ListClientsResponse', ListClientsResponseSchema);
 registry.register('DeleteClientResponse', DeleteClientResponseSchema);
 registry.register('ListClientsQuery', ListClientsQuerySchema);
+registry.register('CheckClientEmailRequest', CheckClientEmailRequestSchema);
+registry.register('CheckClientEmailResponse', CheckClientEmailResponseSchema);
 
 // ============================================================================
 // Register Endpoints
@@ -380,6 +400,37 @@ registry.registerPath({
   },
 });
 
+// POST /clients/check-email - Email deliverability check
+registry.registerPath({
+  method: 'post',
+  path: '/clients/check-email',
+  tags: ['Clients'],
+  operationId: 'checkClientEmail',
+  summary: 'Check client email deliverability',
+  description:
+    'Detects common domain typos and disposable domains, and looks up MX records server-side. DNS timeouts or failures never produce a warning.',
+  security: [{ cookieAuth: [] }, { bearerAuth: [] }],
+  request: {
+    body: {
+      content: { 'application/json': { schema: CheckClientEmailRequestSchema } },
+    },
+  },
+  responses: {
+    200: {
+      description: 'Deliverability verdict',
+      content: { 'application/json': { schema: CheckClientEmailResponseSchema } },
+    },
+    400: {
+      description: 'Invalid email format',
+      content: { 'application/json': { schema: z.object({ error: z.string() }) } },
+    },
+    401: {
+      description: 'Unauthorized',
+      content: { 'application/json': { schema: z.object({ error: z.string() }) } },
+    },
+  },
+});
+
 // ============================================================================
 // Inferred Types
 // ============================================================================
@@ -391,3 +442,4 @@ export type ClientResponse = z.infer<typeof ClientResponseSchema>;
 export type ListClientsResponse = z.infer<typeof ListClientsResponseSchema>;
 export type DeleteClientResponse = z.infer<typeof DeleteClientResponseSchema>;
 export type ListClientsQuery = z.infer<typeof ListClientsQuerySchema>;
+export type CheckClientEmailResponse = z.infer<typeof CheckClientEmailResponseSchema>;

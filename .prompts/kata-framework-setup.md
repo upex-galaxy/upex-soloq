@@ -119,18 +119,15 @@ rm -rf qa/.books
 rm -rf qa/docs
 rm -rf qa/templates
 
-# Remove duplicate context (use root .context/)
-rm -rf qa/.context/PRD
-rm -rf qa/.context/SRS
-rm -rf qa/.context/idea
-rm -rf qa/.context/PBI
-
-# Keep TAE guidelines - they're essential
-# qa/.context/guidelines/TAE/ stays
+# Remove duplicate context (already exists in root .context/)
+rm -rf qa/.context
 
 # Remove root-level duplicates
-rm -f qa/README.md
 rm -f qa/context-engineering.md
+
+# Remove scripts/CLIs that already exist in the root project or are not needed in qa/
+rm -rf qa/cli/legacy
+rm -f qa/scripts/kata-manifest.ts
 ```
 
 ### Step 2.2: Create Environment File
@@ -185,12 +182,14 @@ cd qa && bunx playwright install chromium && cd ..
 **Read these files to understand KATA patterns (MANDATORY):**
 
 ```
-qa/.context/guidelines/TAE/
+.context/guidelines/TAE/
 ├── KATA-AI-GUIDE.md              # Entry point - concepts overview
 ├── kata-architecture.md          # 4-layer architecture
 ├── automation-standards.md       # ATC rules, naming conventions
 └── playwright-automation-system.md  # DI, fixtures, session reuse
 ```
+
+> **Note:** Las guías TAE se leen desde la raíz del proyecto (`.context/guidelines/TAE/`), no desde `qa/`. El directorio `qa/.context/` se elimina durante la limpieza porque es duplicado.
 
 ### Step 3.3: Update Configuration
 
@@ -227,23 +226,207 @@ TEST_USER_PASSWORD=testpassword
 NODE_ENV=test
 ```
 
-### Step 3.4: Adapt Authentication Components
+### Step 3.4: Sync OpenAPI Specification & Generate Types
+
+**Objetivo:** Descargar la especificación OpenAPI/Swagger del backend y generar tipos TypeScript para testing type-safe.
+
+> **Prerequisito:** Necesitas saber dónde está la spec OpenAPI del proyecto. Esto se identifica en Step 3.1 (contexto del proyecto).
+
+**El script soporta 3 fuentes:**
+
+| Fuente | Cuándo usar | Ejemplo |
+|--------|------------|---------|
+| **URL** | El backend expone OpenAPI en un endpoint | `http://localhost:3000/api/openapi` (Next.js) o `http://localhost:PORT/swagger/v1/swagger.json` (.NET/Spring) |
+| **GitHub** | La spec está commiteada como archivo en un repo | `owner/repo` + `docs/openapi.yaml` |
+| **Local** | Ya tienes el archivo en tu máquina | `../backend/docs/openapi.json` |
+
+> **Nota:** Si el proyecto usa el prompt `openapi-setup.md` (Next.js + Zod), el endpoint es `/api/openapi` y sirve JSON generado desde Zod schemas en runtime. Para otros backends (.NET, Spring, FastAPI), la URL típica es `/swagger/v1/swagger.json` o `/docs/openapi.json`.
+
+**1. Ejecutar sync + generar tipos (recomendado):**
+
+Siempre pasar `-t` (`--generate-types`) para obtener los tipos junto con la spec:
+
+```bash
+# Modo interactivo (primera vez) — te pregunta qué fuente usar
+cd qa && bun run api:sync -t && cd ..
+
+# O directamente con URL (sin prompts)
+cd qa && bun run api:sync --url http://localhost:3000/api/openapi -t && cd ..
+
+# O directamente desde archivo local
+cd qa && bun run api:sync --file ../backend/docs/openapi.yaml -t && cd ..
+```
+
+En **modo interactivo**, el script pregunta:
+
+```
+📋 OpenAPI Sync Configuration
+
+  1) URL     — Download from an HTTP endpoint (Swagger, localhost, etc.)
+  2) GitHub  — Download from a GitHub repository
+  3) Local   — Copy from a file on your machine
+
+Select source [1/2/3]:
+```
+
+Según la opción elegida, pedirá los datos correspondientes (URL, repo+branch+path, o ruta local).
+
+**2. Resultado esperado:**
+
+```
+qa/api/
+├── openapi.json          ← Spec descargada (o openapi.yaml según la fuente)
+├── openapi-types.ts      ← Tipos TypeScript generados (con -t)
+└── .openapi-config.json  ← Config guardada (para futuros syncs con -c)
+```
+
+**3. Verificar la generación:**
+
+```bash
+# Confirmar que los archivos se crearon
+ls qa/api/openapi.json qa/api/openapi-types.ts
+
+# Verificar que los tipos se generaron correctamente
+head -50 qa/api/openapi-types.ts
+```
+
+**4. Para futuras sincronizaciones (sin prompts):**
+
+```bash
+cd qa && bun run api:sync -c -t && cd ..
+```
+
+> **Referencia:** Ver `.context/guidelines/TAE/openapi-integration.md` para detalles completos.
+
+### Step 3.5: Create Type Facades
+
+**Objetivo:** Crear archivos de fachada que re-exportan los tipos OpenAPI con nombres legibles. Los componentes NUNCA importan directamente de `@openapi` — siempre usan facades.
+
+```
+qa/api/openapi-types.ts          ← Auto-generado (NUNCA editar manualmente)
+        ↓ import type
+qa/api/schemas/{domain}.types.ts  ← Facades escritas a mano (aliases legibles)
+        ↓ import type
+qa/tests/components/api/*.ts      ← Componentes consumen facades
+```
+
+**1. Crear directorio de schemas:**
+
+```bash
+mkdir -p qa/api/schemas
+```
+
+**2. Crear facade de autenticación:** `qa/api/schemas/auth.types.ts`
+
+```typescript
+import type { components, paths } from '@openapi';
+
+// ============================================================================
+// Schema Types
+// ============================================================================
+export type User = components['schemas']['UserModel'];           // UPDATE schema name
+
+// ============================================================================
+// Endpoint Types - POST /auth/login (UPDATE endpoint path)
+// ============================================================================
+type LoginPath = paths['/api/auth/login']['post'];               // UPDATE path
+export type LoginPayload = LoginPath['requestBody']['content']['application/json'];
+export type LoginResponse = LoginPath['responses']['200']['content']['application/json'];
+
+// ============================================================================
+// Custom Types (not in OpenAPI spec)
+// ============================================================================
+export interface LoginCredentials {
+  email: string;
+  password: string;
+}
+```
+
+> **Cómo encontrar los nombres correctos:** Abrir `qa/api/openapi-types.ts` y buscar los schemas y paths reales del proyecto. Los nombres deben coincidir exactamente con lo que generó `openapi-typescript`.
+
+**3. Crear facade del primer dominio (si aplica):** `qa/api/schemas/{domain}.types.ts`
+
+```typescript
+import type { components, paths } from '@openapi';
+
+// ============================================================================
+// Schema Types
+// ============================================================================
+export type {Entity} = components['schemas']['{EntityModel}'];   // UPDATE
+
+// ============================================================================
+// Endpoint Types - GET /api/{entities}
+// ============================================================================
+type Get{Entities}Path = paths['/api/{entities}']['get'];        // UPDATE
+export type {Entity}ListResponse = Get{Entities}Path['responses']['200']['content']['application/json'];
+
+// ============================================================================
+// Endpoint Types - POST /api/{entities}
+// ============================================================================
+type Create{Entity}Path = paths['/api/{entities}']['post'];      // UPDATE
+export type Create{Entity}Request = Create{Entity}Path['requestBody']['content']['application/json'];
+export type Create{Entity}Response = Create{Entity}Path['responses']['201']['content']['application/json'];
+```
+
+**4. Crear barrel de re-export:** `qa/api/schemas/index.ts`
+
+```typescript
+export type * from './auth.types';
+export type * from './{domain}.types';  // Agregar cada dominio
+```
+
+**5. Verificar que los path aliases estén configurados en `qa/tsconfig.json`:**
+
+```bash
+# Verificar que existan los aliases @openapi y @schemas
+grep -A 2 '@openapi\|@schemas' qa/tsconfig.json
+```
+
+Si no existen, agregar en `compilerOptions.paths`:
+
+```json
+{
+  "compilerOptions": {
+    "paths": {
+      "@openapi": ["./api/openapi-types"],
+      "@schemas/*": ["./api/schemas/*"],
+      "@schemas": ["./api/schemas/index"]
+    }
+  }
+}
+```
+
+> **Regla clave del Type Facade Pattern:** Solo los archivos en `api/schemas/` importan de `@openapi`. Los componentes importan de `@schemas/{domain}.types`.
+> **Referencia:** Ver `.context/guidelines/TAE/openapi-integration.md` → Type Facade Pattern.
+
+### Step 3.6: Adapt Authentication Components
 
 **File:** `qa/tests/components/api/AuthApi.ts`
 
-Update the authentication endpoint and request format:
+Update the authentication endpoint and request format, **using types from the facade**:
 
 ```typescript
+import type { LoginPayload, LoginResponse, LoginCredentials } from '@schemas/auth.types';
+
 // Update endpoint
 private readonly endpoints = {
   login: '/auth/login',  // UPDATE to your project's endpoint
   // ...
 };
 
-// Update request body format if needed
+// Update request body format using OpenAPI types
 @atc('PROJ-API-AUTH-001')
-async authenticateSuccessfully(credentials: LoginCredentials) {
-  // Adapt to your API's expected format
+async authenticateSuccessfully(credentials: LoginCredentials): Promise<[APIResponse, LoginResponse, LoginPayload]> {
+  const payload: LoginPayload = {
+    email: credentials.email,      // UPDATE field names to match API
+    password: credentials.password,
+  };
+  const [response, body, sentPayload] = await this.apiPOST<LoginResponse, LoginPayload>(
+    this.endpoints.login,
+    payload,
+  );
+  expect(response.status()).toBe(200);
+  return [response, body, sentPayload];
 }
 ```
 
@@ -268,14 +451,17 @@ async loginSuccessfully(email: string, password: string) {
 }
 ```
 
-### Step 3.5: Create First Domain Component
+### Step 3.7: Create First Domain Component
 
-Based on project entities, create the first component:
+Based on project entities, create the first component **using types from the facade**:
 
 **API Component:** `qa/tests/components/api/{Entity}Api.ts`
 
 ```typescript
+import type { {Entity}, {Entity}ListResponse, Create{Entity}Request, Create{Entity}Response } from '@schemas/{domain}.types';
+import type { APIResponse } from '@playwright/test';
 import { ApiBase } from '@api/ApiBase';
+import { expect } from '@playwright/test';
 import { atc } from '@utils/decorators';
 
 export class {Entity}Api extends ApiBase {
@@ -286,10 +472,20 @@ export class {Entity}Api extends ApiBase {
   };
 
   @atc('PROJ-API-001')
-  async get{Entity}Successfully(id: string) {
-    const [response, body] = await this.apiGET(this.endpoints.get(id));
+  async get{Entity}Successfully(id: string): Promise<[APIResponse, {Entity}]> {
+    const [response, body] = await this.apiGET<{Entity}>(this.endpoints.get(id));
     expect(response.status()).toBe(200);
     return [response, body];
+  }
+
+  @atc('PROJ-API-002')
+  async create{Entity}Successfully(payload: Create{Entity}Request): Promise<[APIResponse, Create{Entity}Response, Create{Entity}Request]> {
+    const [response, body, sentPayload] = await this.apiPOST<Create{Entity}Response, Create{Entity}Request>(
+      this.endpoints.create,
+      payload,
+    );
+    expect(response.status()).toBe(201);
+    return [response, body, sentPayload];
   }
 }
 ```
@@ -313,7 +509,7 @@ export class {Entity}Page extends UiBase {
 }
 ```
 
-### Step 3.6: Update Fixtures
+### Step 3.8: Update Fixtures
 
 **File:** `qa/tests/components/ApiFixture.ts`
 
@@ -427,34 +623,26 @@ echo "Nombre del repo: $REPO_NAME"
 }
 ```
 
-### Step 5.2: Modificar tsconfig.json de la raíz
+### Step 5.2: Excluir qa/ del tsconfig.json de la raíz
 
-**Editar `tsconfig.json` en la raíz (NO reemplazar, solo agregar):**
+**Editar `tsconfig.json` en la raíz para que ignore `qa/`:**
 
 1. Leer el archivo existente primero
-2. Agregar sección `references` apuntando a `./qa`
-3. Agregar o ajustar `"include"` para excluir `/qa`
+2. Agregar `"qa"` al array `"exclude"`
 
-**Lo que agregar al tsconfig.json raíz:**
-
-```json
-{
-  "references": [
-    { "path": "./qa" }
-  ]
-}
-```
-
-**Y asegurar que `include` NO incluya qa/:**
+**Asegurar que `exclude` incluya qa/:**
 
 ```json
 {
-  "include": ["src/**/*", "app/**/*"],
   "exclude": ["node_modules", "qa"]
 }
 ```
 
-> **IMPORTANTE:** Leer el archivo antes de modificar para no perder configuraciones existentes.
+> **IMPORTANTE:**
+>
+> - Leer el archivo antes de modificar para no perder configuraciones existentes.
+> - **NO agregar `references`** apuntando a `./qa`. Son proyectos completamente independientes con sus propias dependencias y tipos (Playwright vs React/Next.js). El acoplamiento vía `references` causa más problemas de los que resuelve.
+> - `qa/` tiene su propio `tsconfig.json` autónomo — solo necesitamos que el tsconfig raíz lo ignore.
 
 ### Step 5.3: Verificar tsconfig.json dentro de /qa
 
@@ -591,28 +779,27 @@ Add convenience scripts to run tests from root:
 }
 ```
 
-### Step 5.8: Update Root .gitignore
+### Step 5.8: Verificar .gitignore de qa/
 
-Add qa-specific ignores:
+El boilerplate ya incluye su propio `qa/.gitignore` con los ignores necesarios (test-results, node_modules, .auth, etc.). Git respeta `.gitignore` en subdirectorios de forma jerárquica, por lo que **NO es necesario modificar el `.gitignore` de la raíz**.
 
-```gitignore
-# QA Test Automation
-qa/test-results/
-qa/playwright-report/
-qa/allure-results/
-qa/allure-report/
-qa/.auth/
-qa/node_modules/
+```bash
+# Verificar que qa/.gitignore existe y tiene los ignores correctos
+cat qa/.gitignore
 ```
 
-### Step 5.9: Link Shared Context
+> **Nota:** Si por alguna razón el boilerplate no trae `.gitignore`, crear uno en `qa/` con los ignores necesarios en lugar de contaminar el `.gitignore` de la raíz.
 
-The `qa/` directory can reference root `.context/` for project documentation:
+### Step 5.9: Shared Context
 
-```typescript
-// In qa tests, you can reference:
-// - Root context: ../.context/SRS/, ../.context/PRD/
-// - QA guidelines: .context/guidelines/TAE/
+El directorio `qa/` no tiene su propio `.context/` — usa el de la raíz del proyecto. Toda la documentación del proyecto y las guías KATA están centralizadas:
+
+```
+.context/
+├── SRS/                        # Architecture, API contracts
+├── PRD/                        # Features, user journeys
+├── idea/                       # Domain glossary
+└── guidelines/TAE/             # KATA guidelines (shared)
 ```
 
 ---
@@ -691,8 +878,8 @@ gh api repos/upex-galaxy/ai-driven-test-automation-boilerplate/tarball \
 echo "🧹 Cleaning up..."
 rm -rf qa/tests/e2e/example qa/tests/integration/example.test.ts
 rm -rf qa/.prompts qa/.books qa/docs qa/templates
-rm -rf qa/.context/PRD qa/.context/SRS qa/.context/idea qa/.context/PBI
-rm -f qa/README.md qa/context-engineering.md
+rm -rf qa/.context
+rm -f qa/context-engineering.md
 
 # Phase 3: Install
 echo "📥 Installing dependencies..."
@@ -710,9 +897,11 @@ echo ""
 echo "Next steps:"
 echo "1. Update qa/.env with your project URLs and credentials"
 echo "2. Update qa/config/variables.ts with your URLs"
-echo "3. Adapt authentication in qa/tests/components/api/AuthApi.ts"
-echo "4. Adapt login page in qa/tests/components/ui/LoginPage.ts"
-echo "5. Run: cd qa && bun run test --project=api-setup"
+echo "3. Run: cd qa && bun run api:sync -t (sync OpenAPI spec + generate types)"
+echo "4. Create type facades in qa/api/schemas/ (auth.types.ts, etc.)"
+echo "5. Adapt authentication in qa/tests/components/api/AuthApi.ts (using @schemas/auth.types)"
+echo "6. Adapt login page in qa/tests/components/ui/LoginPage.ts"
+echo "7. Run: cd qa && bun run test --project=api-setup"
 ```
 
 ---
@@ -727,13 +916,18 @@ echo "5. Run: cd qa && bun run test --project=api-setup"
 - [ ] `qa/config/variables.ts` updated with URLs
 - [ ] `AuthApi.ts` adapted to project's auth endpoint
 - [ ] `LoginPage.ts` adapted to project's login form
+- [ ] OpenAPI spec synced (`qa/api/openapi.json`)
+- [ ] TypeScript types generated (`qa/api/openapi-types.ts`)
+- [ ] Type facades created (`qa/api/schemas/auth.types.ts` + domain facades)
+- [ ] Barrel re-export created (`qa/api/schemas/index.ts`)
+- [ ] Path aliases `@openapi` and `@schemas/*` configured in `qa/tsconfig.json`
 - [ ] Auth setup tests passing
 - [ ] TypeScript compiles without errors
 - [ ] Lint passes
-- [ ] First domain component created
+- [ ] First domain component created (using typed facades)
 - [ ] Fixtures updated with new components
 - [ ] Root `package.json` has qa scripts (optional)
-- [ ] Root `.gitignore` updated (optional)
+- [ ] `qa/.gitignore` verified (should come from boilerplate)
 
 ---
 
@@ -761,12 +955,40 @@ gh repo view upex-galaxy/ai-driven-test-automation-boilerplate
 3. Check `LoginPage.ts` locators match your form
 4. Run with debug: `cd qa && bun run test:debug --project=ui-setup`
 
+### OpenAPI sync fails
+
+```bash
+# Si usa URL: verificar que el backend esté corriendo y el endpoint responda
+curl -s http://localhost:3000/api/openapi | head -5        # Next.js (openapi-setup)
+curl -s http://localhost:PORT/swagger/v1/swagger.json | head -5  # .NET/Spring
+
+# Si usa GitHub repo: verificar acceso
+gh auth status
+gh repo view owner/backend-repo
+
+# Re-ejecutar sin config guardada
+cd qa && bun run api:sync -t
+```
+
+### Type facades import errors
+
+```bash
+# Verificar que los path aliases existan en qa/tsconfig.json
+grep -A 5 '@openapi\|@schemas' qa/tsconfig.json
+
+# Verificar que openapi-types.ts se generó correctamente
+head -20 qa/api/openapi-types.ts
+
+# Verificar nombres de schemas (deben coincidir con openapi-types.ts)
+grep "schemas" qa/api/openapi-types.ts | head -20
+```
+
 ### Type errors
 
 ```bash
 cd qa && bun run type-check
 # Check import aliases in tsconfig.json
-# Verify all imports use @utils/, @api/, @ui/, etc.
+# Verify all imports use @utils/, @api/, @ui/, @schemas/, etc.
 ```
 
 ---
@@ -780,9 +1002,11 @@ cd qa && bun run type-check
 | `tests/components/` | KATA components (TestContext, ApiBase, UiBase, Fixtures) |
 | `tests/setup/` | Authentication setup (global, api, ui) |
 | `tests/utils/` | Decorators, reporters, utilities |
+| `api/` | OpenAPI spec, generated types, and type facades |
 | `config/` | Environment variables configuration |
-| `scripts/` | KATA manifest, sync scripts |
-| `.context/guidelines/TAE/` | KATA documentation for AI |
+| `cli/` | `sync-openapi.ts`, `resend.ts`, `xray/` — Testing CLIs |
+| `scripts/` | `jira-sync.ts` — Utility scripts |
+| `README.md` | QA framework documentation |
 | `playwright.config.ts` | Playwright configuration |
 | `tsconfig.json` | TypeScript configuration |
 | `eslint.config.js` | ESLint configuration |
@@ -795,20 +1019,26 @@ cd qa && bun run type-check
 | `.prompts/` | Use root project prompts |
 | `.books/` | Use root project books |
 | `docs/` | Use root project docs |
-| `.context/PRD,SRS,idea,PBI/` | Use root project context |
+| `.context/` | Duplicate of root `.context/` (includes TAE guidelines) |
 | `tests/e2e/example/` | Will create project-specific tests |
-| `README.md` | Use root project README |
+| `cli/legacy/` | Deprecated, no longer needed |
+| `scripts/kata-manifest.ts` | Already exists in root project |
 
 ### Create Per Project
 
 | File | Purpose |
 |------|---------|
-| `tests/components/api/{Entity}Api.ts` | Domain API components |
+| `api/openapi.json` | Downloaded OpenAPI spec (gitignored) |
+| `api/openapi-types.ts` | Auto-generated types (committed) |
+| `api/schemas/auth.types.ts` | Auth domain type facade |
+| `api/schemas/{domain}.types.ts` | Domain type facades |
+| `api/schemas/index.ts` | Barrel re-export for all facades |
+| `tests/components/api/{Entity}Api.ts` | Domain API components (import from `@schemas`) |
 | `tests/components/ui/{Entity}Page.ts` | Domain UI components |
 | `tests/e2e/{feature}/*.test.ts` | E2E test files |
 | `tests/integration/{feature}.test.ts` | Integration test files |
 
 ---
 
-**Version**: 2.0
-**Last Updated**: 2025-02-16
+**Version**: 2.1
+**Last Updated**: 2025-03-12

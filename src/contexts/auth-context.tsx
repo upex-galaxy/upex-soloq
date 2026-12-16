@@ -98,10 +98,19 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   // Sign in
   const signIn = useCallback(
     async (email: string, password: string) => {
-      const { error } = await supabase.auth.signInWithPassword({
+      const { data, error } = await supabase.auth.signInWithPassword({
         email,
         password,
       });
+
+      // Update last_login_at only on actual login, not on session restoration (SQ-81 fix)
+      if (!error && data.user) {
+        supabase
+          .from('profiles')
+          .update({ last_login_at: new Date().toISOString() })
+          .eq('user_id', data.user.id)
+          .then();
+      }
 
       return { error };
     },
@@ -127,132 +136,86 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   // Generation counter to prevent stale updates from race conditions (SQ-74 fix)
   const initGenRef = useRef(0);
 
-  // Initialize auth state and listen for changes
+  // Initialize auth state via onAuthStateChange only (SQ-74 fix #5)
+  // Previous attempts used a separate getUser() call that competed with Supabase's
+  // internal token refresh, causing hangs on rapid page refreshes.
+  // Now we rely solely on onAuthStateChange which handles INITIAL_SESSION internally.
   useEffect(() => {
-    // Increment generation for this initialization attempt
     const currentGen = ++initGenRef.current;
-
-    // Track if component is still mounted to prevent state updates after unmount
     let isMounted = true;
-
-    // Helper to check if this is still the latest initialization attempt
     const isStale = () => !isMounted || currentGen !== initGenRef.current;
 
-    // Get initial session - use getUser() to validate token with server
-    const initializeAuth = async () => {
+    const clearAuthState = () => {
+      setState({
+        user: null,
+        session: null,
+        isLoading: false,
+        isAuthenticated: false,
+      });
+    };
+
+    // Safety timeout: force isLoading false if auth events never fire (SQ-74)
+    const safetyTimeout = setTimeout(() => {
+      if (!isStale()) {
+        setState(prev => (prev.isLoading ? { ...prev, isLoading: false } : prev));
+      }
+    }, 5000);
+
+    // Helper: set authenticated state with profile data, with timeout protection
+    const setAuthenticatedState = async (authUser: User, session: Session) => {
       try {
-        // First validate the user with the server (not just cached session)
-        const {
-          data: { user: validatedUser },
-          error: userError,
-        } = await supabase.auth.getUser();
+        const profileData = await Promise.race([
+          fetchUserProfile(authUser.id),
+          new Promise<never>((_, reject) =>
+            setTimeout(() => reject(new Error('profile_timeout')), 4000)
+          ),
+        ]);
 
-        // Prevent state update if component unmounted or newer init started (SQ-74 fix)
         if (isStale()) return;
 
-        // If no valid user, clear state
-        if (userError || !validatedUser) {
+        setState({
+          user: { ...authUser, ...profileData },
+          session,
+          isLoading: false,
+          isAuthenticated: true,
+        });
+      } catch {
+        // Profile fetch failed or timed out - still set user from session data
+        if (!isStale()) {
           setState({
-            user: null,
-            session: null,
-            isLoading: false,
-            isAuthenticated: false,
-          });
-          return;
-        }
-
-        // User is valid, now get the session for token info
-        const {
-          data: { session },
-        } = await supabase.auth.getSession();
-
-        // Prevent state update if stale (SQ-74 fix)
-        if (isStale()) return;
-
-        if (session?.user) {
-          const profileData = await fetchUserProfile(session.user.id);
-
-          // Final check before setState (SQ-74 fix)
-          if (isStale()) return;
-
-          setState({
-            user: {
-              ...session.user,
-              ...profileData,
-            },
+            user: { ...authUser, profile: null, businessProfile: null, subscription: null },
             session,
             isLoading: false,
             isAuthenticated: true,
-          });
-        } else {
-          setState({
-            user: null,
-            session: null,
-            isLoading: false,
-            isAuthenticated: false,
-          });
-        }
-      } catch {
-        if (!isStale()) {
-          setState({
-            user: null,
-            session: null,
-            isLoading: false,
-            isAuthenticated: false,
           });
         }
       }
     };
 
-    initializeAuth();
-
-    // Listen for auth state changes
+    // Use onAuthStateChange as the SOLE source of auth state (no separate getUser call)
+    // INITIAL_SESSION fires immediately when listener is set up, providing the current session
     const {
       data: { subscription },
     } = supabase.auth.onAuthStateChange(async (event, session) => {
-      if (event === 'SIGNED_IN' && session?.user) {
-        // Update last_login_at in profiles table (SQ-81 fix)
-        await supabase
-          .from('profiles')
-          .update({ last_login_at: new Date().toISOString() })
-          .eq('user_id', session.user.id);
+      if (isStale()) return;
 
-        const profileData = await fetchUserProfile(session.user.id);
-
-        setState({
-          user: {
-            ...session.user,
-            ...profileData,
-          },
-          session,
-          isLoading: false,
-          isAuthenticated: true,
-        });
+      if (
+        (event === 'INITIAL_SESSION' || event === 'SIGNED_IN') &&
+        session?.user
+      ) {
+        await setAuthenticatedState(session.user, session);
+      } else if (event === 'INITIAL_SESSION' && !session) {
+        // No session on initial load - user is not authenticated
+        clearAuthState();
       } else if (event === 'SIGNED_OUT') {
-        setState({
-          user: null,
-          session: null,
-          isLoading: false,
-          isAuthenticated: false,
-        });
+        clearAuthState();
       } else if (event === 'TOKEN_REFRESHED' && session) {
-        // Re-fetch profile to keep user data in sync after token refresh
-        if (session.user) {
-          const profileData = await fetchUserProfile(session.user.id);
-          setState(prev => ({
-            ...prev,
-            user: prev.user
-              ? {
-                  ...session.user,
-                  ...profileData,
-                }
-              : null,
-            session,
-          }));
-        } else {
+        // Just update the session reference, don't re-fetch profile (SQ-81)
+        if (!isStale()) {
           setState(prev => ({
             ...prev,
             session,
+            user: prev.user ? { ...prev.user, ...session.user } : null,
           }));
         }
       }
@@ -260,6 +223,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
     return () => {
       isMounted = false;
+      clearTimeout(safetyTimeout);
       subscription.unsubscribe();
     };
   }, [supabase, fetchUserProfile]);

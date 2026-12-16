@@ -1,8 +1,9 @@
 'use client';
 
 import Link from 'next/link';
+import Image from 'next/image';
 import { motion } from 'framer-motion';
-import { FileText, Twitter, Linkedin, Github, Mail, Heart } from 'lucide-react';
+import { Twitter, Linkedin, Github, Mail, Heart } from 'lucide-react';
 
 const footerLinks = {
   producto: [
@@ -12,10 +13,10 @@ const footerLinks = {
     { label: 'Roadmap', href: '#' },
   ],
   recursos: [
-    { label: 'Blog', href: '#' },
-    { label: 'Guías', href: '#' },
-    { label: 'Ayuda', href: '#' },
-    { label: 'API Docs', href: '#' },
+    { label: 'Guía QA', href: '/qa' },
+    { label: 'API Docs', href: '/api-docu' },
+    { label: 'OpenAPI JSON', href: '/api/openapi.json' },
+    { label: 'Iniciar sesión', href: '/login' },
   ],
   legal: [
     { label: 'Privacidad', href: '/privacy' },
@@ -46,9 +47,13 @@ export function Footer() {
           >
             {/* Logo */}
             <Link href="/" className="inline-flex items-center gap-3 group">
-              <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br from-blue-600 to-violet-600 text-white shadow-lg shadow-blue-500/25 group-hover:shadow-blue-500/40 transition-shadow">
-                <FileText className="h-5 w-5" />
-              </div>
+              <Image
+                src="/images/branding/logo-icon-only-transparent.png"
+                alt="SoloQ"
+                width={40}
+                height={40}
+                className="rounded-xl group-hover:scale-105 transition-transform"
+              />
               <span className="font-bold text-xl text-white">SoloQ</span>
             </Link>
 
@@ -167,11 +172,11 @@ export function Footer() {
           viewport={{ once: true }}
           transition={{ delay: 0.4 }}
         >
-          <p className="text-sm text-gray-500">
+          <p className="text-sm text-gray-300">
             &copy; {new Date().getFullYear()} SoloQ. Todos los derechos reservados.
           </p>
 
-          <p className="text-sm text-gray-500 flex items-center gap-1.5">
+          <p className="text-sm text-gray-300 flex items-center gap-1.5">
             Hecho con{' '}
             <Heart className="h-4 w-4 text-red-500 fill-red-500" /> para freelancers LATAM
           </p>

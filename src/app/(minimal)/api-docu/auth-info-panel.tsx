@@ -18,9 +18,8 @@ interface AuthInfoPanelProps {
   apiType: string;
 }
 
-// Supabase project configuration
-const SUPABASE_URL = 'https://czuusjchqpgvanvbdrnz.supabase.co';
-const COOKIE_NAME = 'sb-czuusjchqpgvanvbdrnz-auth-token';
+const SUPABASE_URL = 'https://<project-ref>.supabase.co';
+const COOKIE_NAME = 'sb-<project-ref>-auth-token';
 
 export function AuthInfoPanel({ apiType }: AuthInfoPanelProps) {
   const [isExpanded, setIsExpanded] = useState(false);
@@ -270,13 +269,13 @@ export function AuthInfoPanel({ apiType }: AuthInfoPanelProps) {
                           <span className="text-xs font-medium text-zinc-300">cURL Example</span>
                         </div>
                         <CopyButton
-                          text={`curl -X GET "http://localhost:3000/api/clients" \\\n  -H "Authorization: Bearer eyJhbGciOiJIUzI1NiIs..."`}
+                          text={`curl -X GET "https://staging-upexsoloq.vercel.app/api/clients" \\\n  -H "Authorization: Bearer <access_token>"`}
                           field="curl"
                         />
                       </div>
-                      <pre className="text-xs text-green-400">
-                        {`curl -X GET "http://localhost:3000/api/clients" \\
-  -H "Authorization: Bearer eyJhbGciOiJIUzI1NiIs..."`}
+                      <pre className="overflow-x-auto text-xs text-green-400">
+                        {`curl -X GET "https://staging-upexsoloq.vercel.app/api/clients" \\
+  -H "Authorization: Bearer <access_token>"`}
                       </pre>
                     </div>
                   </div>

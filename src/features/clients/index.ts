@@ -163,3 +163,5 @@ export async function createClientForUser(input: {
     };
   }
 }
+
+export * from './email-check';

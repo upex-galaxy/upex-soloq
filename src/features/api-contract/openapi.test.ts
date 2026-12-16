@@ -2,7 +2,7 @@ import { describe, expect, it } from 'bun:test';
 import { buildOpenApiDocument } from './index';
 
 describe('OpenAPI contract', () => {
-  it('generates OpenAPI 3.0.3 with 13 paths and 19 business/auth operations', () => {
+  it('generates OpenAPI 3.0.3 with 14 paths and 20 business/auth operations', () => {
     const doc = buildOpenApiDocument();
     expect(doc.openapi).toBe('3.0.3');
 
@@ -11,6 +11,7 @@ describe('OpenAPI contract', () => {
     expect(pathKeys).toEqual([
       '/auth/forgot-password',
       '/clients',
+      '/clients/check-email',
       '/clients/{id}',
       '/clients/{id}/invoices',
       '/invoices',
@@ -41,7 +42,7 @@ describe('OpenAPI contract', () => {
       }
     }
 
-    expect(opCount).toBe(19);
+    expect(opCount).toBe(20);
   });
 
   it('uses same-origin /api first and verified staging URL without stale hosts', () => {

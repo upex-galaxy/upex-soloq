@@ -1,9 +1,11 @@
 'use client';
 
+import { useRef, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { Loader2 } from 'lucide-react';
+import { Loader2, TriangleAlert } from 'lucide-react';
 
+import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
@@ -16,7 +18,19 @@ import {
   FormLabel,
   FormMessage,
 } from '@/components/ui/form';
+import { useCheckEmail, type EmailCheckResult } from '@/hooks/clients/use-check-email';
 import { clientFormSchema, type ClientFormData } from '@/lib/validations/client';
+
+type EmailWarning = Exclude<EmailCheckResult['status'], 'ok'>;
+
+const WARNING_COPY: Record<'disposable' | 'no_mx', string> = {
+  disposable: 'Este parece ser un correo temporal.',
+  no_mx: 'Este dominio de email podría no recibir correos.',
+};
+
+function normalizeEmail(email: string | undefined): string {
+  return (email ?? '').trim().toLowerCase();
+}
 
 interface ClientFormProps {
   /** Default values for form fields (for edit mode) */
@@ -44,6 +58,13 @@ export function ClientForm({
   onCancel,
   isLoading = false,
 }: ClientFormProps) {
+  const checkEmail = useCheckEmail();
+  const [isChecking, setIsChecking] = useState(false);
+  const [warning, setWarning] = useState<{ status: EmailWarning; suggestion?: string } | null>(
+    null
+  );
+  const trustedEmail = useRef(normalizeEmail(defaultValues?.email));
+
   const form = useForm<ClientFormData>({
     resolver: zodResolver(clientFormSchema),
     defaultValues: {
@@ -58,11 +79,41 @@ export function ClientForm({
     },
   });
 
+  const runCheck = async (email: string): Promise<boolean> => {
+    if (normalizeEmail(email) === trustedEmail.current) return true;
+    setIsChecking(true);
+    const result = await checkEmail(email);
+    setIsChecking(false);
+    if (result.status === 'ok') {
+      trustedEmail.current = normalizeEmail(email);
+      setWarning(null);
+      return true;
+    }
+    setWarning({ status: result.status, suggestion: result.suggestion });
+    return false;
+  };
+
+  const handleValidSubmit = async (data: ClientFormData) => {
+    if (await runCheck(data.email)) onSubmit(data);
+  };
+
+  const confirmWarning = () => {
+    trustedEmail.current = normalizeEmail(form.getValues('email'));
+    setWarning(null);
+  };
+
+  const acceptSuggestion = async () => {
+    if (!warning?.suggestion) return;
+    form.setValue('email', warning.suggestion, { shouldValidate: true });
+    setWarning(null);
+    await runCheck(warning.suggestion);
+  };
+
   return (
     <Card data-testid="clientForm">
       <CardContent>
         <Form {...form}>
-          <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
+          <form onSubmit={form.handleSubmit(handleValidSubmit)} className="space-y-6">
             {/* Required fields - 2 columns on desktop */}
             <div className="grid gap-4 md:grid-cols-2">
               <FormField
@@ -95,9 +146,61 @@ export function ClientForm({
                         type="email"
                         placeholder="email@ejemplo.com"
                         {...field}
+                        onChange={event => {
+                          setWarning(null);
+                          field.onChange(event);
+                        }}
                       />
                     </FormControl>
                     <FormMessage />
+                    {warning && (
+                      <Alert data-testid="client-email-warning">
+                        <TriangleAlert />
+                        <AlertDescription>
+                          {warning.status === 'typo' ? (
+                            <>
+                              <p data-testid="client-email-suggestion-text">
+                                ¿Quisiste decir {warning.suggestion}?
+                              </p>
+                              <div className="flex gap-2">
+                                <Button
+                                  type="button"
+                                  size="sm"
+                                  onClick={acceptSuggestion}
+                                  data-testid="client-email-accept-suggestion"
+                                >
+                                  Usar sugerencia
+                                </Button>
+                                <Button
+                                  type="button"
+                                  size="sm"
+                                  variant="outline"
+                                  onClick={confirmWarning}
+                                  data-testid="client-email-keep-original"
+                                >
+                                  Mantener original
+                                </Button>
+                              </div>
+                            </>
+                          ) : (
+                            <>
+                              <p data-testid="client-email-warning-text">
+                                {WARNING_COPY[warning.status]}
+                              </p>
+                              <Button
+                                type="button"
+                                size="sm"
+                                variant="outline"
+                                onClick={confirmWarning}
+                                data-testid="client-email-confirm"
+                              >
+                                Continuar de todos modos
+                              </Button>
+                            </>
+                          )}
+                        </AlertDescription>
+                      </Alert>
+                    )}
                   </FormItem>
                 )}
               />
@@ -212,8 +315,17 @@ export function ClientForm({
               >
                 Cancelar
               </Button>
-              <Button type="submit" disabled={isLoading} data-testid="client-form-submit">
-                {isLoading ? (
+              <Button
+                type="submit"
+                disabled={isLoading || isChecking}
+                data-testid="client-form-submit"
+              >
+                {isChecking ? (
+                  <>
+                    <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                    Verificando email...
+                  </>
+                ) : isLoading ? (
                   <>
                     <Loader2 className="mr-2 h-4 w-4 animate-spin" />
                     Guardando...

@@ -403,3 +403,7 @@ environments:
     web_url: https://staging-upexsoloq.vercel.app
     api_url: https://staging-upexsoloq.vercel.app/api
     db_project_ref: czuusjchqpgvanvbdrnz
+  production:
+    web_url: https://soloq.upexgalaxy.com
+    api_url: https://soloq.upexgalaxy.com/api
+    db_project_ref: czuusjchqpgvanvbdrnz

@@ -395,6 +395,9 @@ ISC License - See [LICENSE](LICENSE) for details.
 
 ## Links
 
+- **Production** (branch `main`): <https://soloq.upexgalaxy.com>
+- **Staging** (branch `staging`): <https://staging-upexsoloq.vercel.app>
+
 - [Context Engineering Guide](.context/context-engineering.md)
 - [AI Blueprint](docs/ai-driven-software-project-blueprint.md)
 - [KATA Test Architecture](docs/kata-test-architecture.md)

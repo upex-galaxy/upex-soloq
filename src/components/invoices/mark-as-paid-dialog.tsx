@@ -18,11 +18,13 @@ import {
   Select,
   SelectContent,
   SelectItem,
+  SelectSeparator,
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
 import { Textarea } from '@/components/ui/textarea';
 import { useMarkAsPaid } from '@/hooks/invoices';
+import { buildPaymentMethodOptions } from '@/lib/payment-method-options';
 import {
   PAYMENT_NOTES_MAX_LENGTH,
   createPaymentDateSchema,
@@ -45,14 +47,6 @@ interface MarkAsPaidDialogProps {
   configuredMethods?: ConfiguredPaymentMethod[];
 }
 
-const ALL_PAYMENT_METHODS = [
-  { value: 'bank_transfer', label: 'Transferencia Bancaria' },
-  { value: 'paypal', label: 'PayPal' },
-  { value: 'mercado_pago', label: 'Mercado Pago' },
-  { value: 'cash', label: 'Efectivo' },
-  { value: 'other', label: 'Otro' },
-];
-
 function formatCurrency(amount: number): string {
   return new Intl.NumberFormat('en-US', {
     style: 'currency',
@@ -70,7 +64,8 @@ export function MarkAsPaidDialog({
   configuredMethods,
 }: MarkAsPaidDialogProps) {
   const [amountReceived, setAmountReceived] = useState(invoiceTotal.toString());
-  const defaultMethod = configuredMethods?.[0]?.type || 'bank_transfer';
+  const { configured, others } = buildPaymentMethodOptions(configuredMethods);
+  const defaultMethod = configured[0]?.value || 'bank_transfer';
   const [paymentMethod, setPaymentMethod] = useState(defaultMethod);
   const [paymentDate, setPaymentDate] = useState(new Date().toISOString().split('T')[0]);
   const [notes, setNotes] = useState('');
@@ -177,29 +172,25 @@ export function MarkAsPaidDialog({
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
-                {configuredMethods && configuredMethods.length > 0 ? (
-                  <>
-                    {configuredMethods.map(method => (
-                      <SelectItem key={method.type} value={method.type}>
-                        {method.label}
-                      </SelectItem>
-                    ))}
-                    <div className="my-1 border-t border-border" />
-                    {ALL_PAYMENT_METHODS.filter(
-                      m => !configuredMethods.some(cm => cm.type === m.value)
-                    ).map(method => (
-                      <SelectItem key={method.value} value={method.value}>
-                        {method.label}
-                      </SelectItem>
-                    ))}
-                  </>
-                ) : (
-                  ALL_PAYMENT_METHODS.map(method => (
-                    <SelectItem key={method.value} value={method.value}>
-                      {method.label}
-                    </SelectItem>
-                  ))
-                )}
+                {configured.map(method => (
+                  <SelectItem
+                    key={method.value}
+                    value={method.value}
+                    data-testid={`payment-method-option-${method.value}`}
+                  >
+                    {method.label}
+                  </SelectItem>
+                ))}
+                {configured.length > 0 && others.length > 0 && <SelectSeparator />}
+                {others.map(method => (
+                  <SelectItem
+                    key={method.value}
+                    value={method.value}
+                    data-testid={`payment-method-option-${method.value}`}
+                  >
+                    {method.label}
+                  </SelectItem>
+                ))}
               </SelectContent>
             </Select>
           </div>

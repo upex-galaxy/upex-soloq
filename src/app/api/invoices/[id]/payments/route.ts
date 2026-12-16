@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { createServerFromRequest } from '@/lib/supabase/server';
 import { z } from 'zod';
+import { getPaymentRejection, PAYABLE_INVOICE_STATUSES } from '@/lib/utils/payment-eligibility';
 
 const createPaymentSchema = z.object({
   amount_received: z.number().positive('El monto debe ser mayor a 0'),
@@ -61,14 +62,9 @@ export async function POST(request: Request, context: RouteContext) {
     }
 
     // Only sent or overdue invoices can be paid
-    if (invoice.status !== 'sent' && invoice.status !== 'overdue') {
-      if (invoice.status === 'paid') {
-        return NextResponse.json({ error: 'Esta factura ya está pagada' }, { status: 400 });
-      }
-      return NextResponse.json(
-        { error: 'Solo se pueden pagar facturas enviadas o vencidas' },
-        { status: 400 }
-      );
+    const rejection = getPaymentRejection(invoice.status);
+    if (rejection) {
+      return NextResponse.json({ error: rejection }, { status: 400 });
     }
 
     // Parse and validate request body
@@ -109,14 +105,21 @@ export async function POST(request: Request, context: RouteContext) {
 
     // Update invoice status to 'paid' and persist paid_at (SQ-174)
     const now = new Date().toISOString();
-    const { error: updateError } = await supabase
+    const { data: updatedRows, error: updateError } = await supabase
       .from('invoices')
       .update({
         status: 'paid' as const,
         paid_at: now,
         updated_at: now,
       })
-      .eq('id', invoiceId);
+      .eq('id', invoiceId)
+      .in('status', [...PAYABLE_INVOICE_STATUSES])
+      .select('id');
+
+    if (!updateError && (!updatedRows || updatedRows.length === 0)) {
+      await supabase.from('payments').delete().eq('id', payment.id);
+      return NextResponse.json({ error: 'Solo se pueden pagar facturas enviadas o vencidas' }, { status: 400 });
+    }
 
     if (updateError) {
       console.error('Error updating invoice status:', updateError);

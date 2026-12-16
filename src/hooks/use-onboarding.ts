@@ -164,7 +164,7 @@ export function useOnboarding(): UseOnboardingReturn {
         const { error } = await supabase.from('business_profiles').upsert(
           {
             user_id: user.id,
-            business_name: formData.businessName,
+            business_name: formData.businessName.trim(),
             contact_email: formData.contactEmail,
             contact_phone: formData.contactPhone || null,
             address: formData.address || null,

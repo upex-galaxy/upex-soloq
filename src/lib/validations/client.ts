@@ -46,3 +46,7 @@ export const clientFormSchema = z.object({
 
 /** Type inferred from the client form schema */
 export type ClientFormData = z.infer<typeof clientFormSchema>;
+
+export const checkEmailRequestSchema = z.object({
+  email: clientFormSchema.shape.email,
+});

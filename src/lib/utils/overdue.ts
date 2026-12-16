@@ -1,12 +1,13 @@
 /**
  * Overdue detection utilities
  *
- * Overdue is a DERIVED status, not reliably stored in DB.
- * No cron/trigger/handler currently writes the `invoices.status = 'overdue'`
- * enum value, so consumers MUST derive overdue from (status, due_date).
+ * Overdue is mostly DERIVED, but the `overdue` enum value is also written:
+ * reverting a payment on an already past-due invoice stores it (see
+ * /api/invoices/[id]/revert-payment), and seeded data may carry it directly.
+ * Consumers MUST accept both forms.
  *
- * Rule: an invoice is overdue when status = 'sent' AND due_date < today.
- * due_date = today is NOT overdue (it's the last day to pay).
+ * Rule: an invoice is overdue when status = 'overdue', or status = 'sent' AND
+ * due_date < today. due_date = today is NOT overdue (it's the last day to pay).
  *
  * This module is the single source of truth for:
  * - client-side detection (`isInvoiceOverdue`)
@@ -24,6 +25,7 @@ export type OverdueInvoiceShape = {
  * Check if an invoice is overdue based on status and due date (client-safe).
  */
 export function isInvoiceOverdue(status: string | null, dueDate: string | null): boolean {
+  if (status === 'overdue') return true;
   if (status !== 'sent' || !dueDate) return false;
   const today = new Date();
   today.setHours(0, 0, 0, 0);
@@ -86,7 +88,8 @@ export function todayIsoDate(): string {
  *
  * NOTE: expects `CURRENT_DATE` to be evaluated by Postgres.
  */
-export const OVERDUE_PG_PREDICATE = "status = 'sent' AND due_date < CURRENT_DATE";
+export const OVERDUE_PG_PREDICATE =
+  "(status = 'overdue' OR (status = 'sent' AND due_date < CURRENT_DATE))";
 
 /**
  * Apply a "derived overdue" filter to a PostgREST-style filter builder.

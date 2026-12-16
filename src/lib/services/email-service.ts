@@ -6,7 +6,7 @@ import { escapeHtml as escapeHtmlShared } from '@/lib/utils/sanitize';
 // =============================================================================
 
 const MAX_ATTACHMENT_SIZE_BYTES = 5 * 1024 * 1024; // 5MB
-const FROM_EMAIL = 'facturas@soloq.upexgalaxy.com';
+const FROM_EMAIL = 'facturas@mail.upexgalaxy.com';
 const FROM_NAME = 'SoloQ';
 
 // =============================================================================

@@ -1,6 +1,8 @@
 'use client';
 
-import { Building2, CreditCard, Mail, Settings } from 'lucide-react';
+import { Suspense } from 'react';
+import { useSearchParams } from 'next/navigation';
+import { Building2, CreditCard, Crown, Mail, Settings } from 'lucide-react';
 
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Card, CardContent, CardHeader } from '@/components/ui/card';
@@ -11,11 +13,21 @@ import { LogoUpload } from '@/components/settings/logo-upload';
 import { ContactInfoForm } from '@/components/settings/contact-info-form';
 import { TaxIdForm } from '@/components/settings/tax-id-form';
 import { PaymentMethodsSection } from '@/components/settings/payment-methods-section';
+import { SubscriptionSection } from '@/components/settings/subscription-section';
 import { useAuth } from '@/contexts/auth-context';
 
 export default function SettingsPage() {
+  return (
+    <Suspense fallback={null}>
+      <SettingsContent />
+    </Suspense>
+  );
+}
+
+function SettingsContent() {
   const { user } = useAuth();
   const { data: profile, isLoading } = useBusinessProfile();
+  const upgradeStatus = useSearchParams().get('upgrade');
 
   return (
     <div className="space-y-8" data-testid="settingsPage">
@@ -24,7 +36,7 @@ export default function SettingsPage() {
         <p className="text-muted-foreground">Personaliza tu perfil de negocio y preferencias.</p>
       </div>
 
-      <Tabs defaultValue="profile" data-testid="settings_tabs">
+      <Tabs defaultValue={upgradeStatus ? 'subscription' : 'profile'} data-testid="settings_tabs">
         <TabsList className="w-full lg:w-fit">
           <TabsTrigger value="profile" data-testid="tab_profile">
             <Building2 className="mr-2 h-4 w-4 hidden lg:block" />
@@ -43,6 +55,10 @@ export default function SettingsPage() {
             <CreditCard className="mr-2 h-4 w-4 hidden lg:block" />
             <span className="lg:hidden">Pagos</span>
             <span className="hidden lg:inline">Métodos de Pago</span>
+          </TabsTrigger>
+          <TabsTrigger value="subscription" data-testid="tab_subscription">
+            <Crown className="mr-2 h-4 w-4 hidden lg:block" />
+            Suscripción
           </TabsTrigger>
         </TabsList>
 
@@ -139,6 +155,10 @@ export default function SettingsPage() {
           ) : (
             <PaymentMethodsSection businessProfile={profile ?? null} />
           )}
+        </TabsContent>
+
+        <TabsContent value="subscription" className="mt-6">
+          <SubscriptionSection upgradeStatus={upgradeStatus} />
         </TabsContent>
       </Tabs>
     </div>

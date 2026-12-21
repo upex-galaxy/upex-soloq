@@ -3,7 +3,13 @@ import { createServerFromRequest } from '@/lib/supabase/server';
 import { renderToBuffer } from '@react-pdf/renderer';
 import { InvoiceDocument } from '@/app/(app)/invoices/[id]/components/invoice-document';
 import { sendInvoiceEmail } from '@/lib/services/email-service';
-import { formatCurrency, formatDateForPDF } from '@/lib/utils/pdf-utils';
+import { formatDateForPDF } from '@/lib/utils/pdf-utils';
+import {
+  claimInvoiceForSend,
+  formatInvoiceTotalForEmail,
+  releaseInvoiceClaim,
+  type ClaimClient,
+} from '@/lib/services/invoice-send-claim';
 import type { Invoice, PaymentMethodType } from '@/lib/types';
 import type { InvoiceWithDetails } from '@/hooks/invoices/use-invoice';
 import type { PaymentMethodForEmail } from '@/lib/services/email-service';
@@ -46,10 +52,10 @@ interface SendInvoiceResponse {
  * 3. Fetch full invoice data (client, items, business profile)
  * 4. Generate PDF server-side
  * 5. Validate PDF (not empty, < 5MB)
- * 6. Send email via Resend with PDF attachment
+ * 6. Claim the draft (conditional update to 'sent'), then send the email;
+ *    release the claim if the email fails
  * 7. Create email_logs record
- * 8. Update invoice status to 'sent'
- * 9. Create invoice_event
+ * 8. Create invoice_event
  *
  * Security:
  * - RLS ensures users can only send their own invoices
@@ -57,7 +63,8 @@ interface SendInvoiceResponse {
  *
  * Responses:
  * - 200: Invoice sent successfully
- * - 400: Invoice cannot be sent (not draft, missing data)
+ * - 400: Invoice cannot be sent (not draft, missing data, deleted client)
+ * - 409: Invoice already sent or being sent by another request
  * - 401: Unauthorized
  * - 404: Invoice not found
  * - 413: PDF too large (> 5MB)
@@ -117,7 +124,8 @@ export async function POST(
           company,
           address,
           tax_id,
-          phone
+          phone,
+          deleted_at
         )
       `
       )
@@ -150,7 +158,13 @@ export async function POST(
     }
 
     // Validate client email
-    const rawClient = invoice.client as unknown as { id: string; name: string; email: string; company?: string; address?: string; tax_id?: string; phone?: string };
+    const rawClient = invoice.client as unknown as { id: string; name: string; email: string; company?: string; address?: string; tax_id?: string; phone?: string; deleted_at?: string | null };
+    if (rawClient.deleted_at) {
+      return NextResponse.json(
+        { error: 'El cliente fue eliminado, no se puede enviar la factura', code: 'CLIENT_DELETED' },
+        { status: 400 }
+      );
+    }
     if (!rawClient.email) {
       return NextResponse.json(
         { error: 'El cliente no tiene email configurado' },
@@ -288,8 +302,26 @@ export async function POST(
     // ==========================================================================
 
     const businessName = businessProfile?.business_name || 'Mi Negocio';
-    const formattedTotal = formatCurrency(invoice.total ?? 0);
+    const formattedTotal = formatInvoiceTotalForEmail(invoice.total ?? 0, invoice.currency);
     const formattedDueDate = formatDateForPDF(invoice.due_date);
+
+    const now = new Date().toISOString();
+    const claimClient = supabase as unknown as ClaimClient;
+    const claim = await claimInvoiceForSend(claimClient, invoiceId, now);
+
+    if (claim === 'error') {
+      return NextResponse.json(
+        { error: 'No se pudo reservar la factura para el envio', code: 'CLAIM_FAILED' },
+        { status: 500 }
+      );
+    }
+
+    if (claim === 'already_taken') {
+      return NextResponse.json(
+        { error: 'La factura ya fue enviada o esta en proceso de envio', code: 'ALREADY_SENT' },
+        { status: 409 }
+      );
+    }
 
     const emailResult = await sendInvoiceEmail({
       to: client.email,
@@ -306,7 +338,6 @@ export async function POST(
     // Step 7: Create email_logs record
     // ==========================================================================
 
-    const now = new Date().toISOString();
     const attachmentName = `Invoice-${invoice.invoice_number}.pdf`;
 
     const { error: emailLogError } = await supabase.from('email_logs').insert({
@@ -327,8 +358,19 @@ export async function POST(
       // Don't fail the request, email was already sent
     }
 
-    // If email failed, return error but don't update invoice status
     if (!emailResult.success) {
+      const released = await releaseInvoiceClaim(claimClient, invoiceId, now);
+      if (!released) {
+        console.error('Email failed and invoice claim could not be released:', invoiceId);
+        return NextResponse.json(
+          {
+            error:
+              'El email no se envio y la factura quedo marcada como enviada. Revisa el estado de la factura.',
+            code: 'EMAIL_FAILED_STATUS_NOT_RESTORED',
+          },
+          { status: 500 }
+        );
+      }
       return NextResponse.json(
         {
           error: emailResult.error || 'Error al enviar el email',
@@ -336,28 +378,6 @@ export async function POST(
         },
         { status: 500 }
       );
-    }
-
-    // ==========================================================================
-    // Step 8: Update invoice status
-    // ==========================================================================
-
-    const { data: updatedInvoice, error: updateError } = await supabase
-      .from('invoices')
-      .update({
-        status: 'sent',
-        sent_at: now,
-        updated_at: now,
-      })
-      .eq('id', invoiceId)
-      .select('id, invoice_number, status, sent_at')
-      .single();
-
-    if (updateError) {
-      console.error('Error updating invoice status:', updateError);
-      // Email was sent but status update failed
-      // This is a partial success - log it but return success
-      console.warn('Email sent but invoice status update failed');
     }
 
     // ==========================================================================
@@ -388,10 +408,10 @@ export async function POST(
     return NextResponse.json(
       {
         data: {
-          id: updatedInvoice?.id ?? invoiceId,
-          invoice_number: updatedInvoice?.invoice_number ?? invoice.invoice_number,
-          status: (updatedInvoice?.status ?? 'sent') as Invoice['status'],
-          sent_at: updatedInvoice?.sent_at ?? now,
+          id: invoiceId,
+          invoice_number: invoice.invoice_number,
+          status: 'sent' as Invoice['status'],
+          sent_at: now,
           email_message_id: emailResult.messageId,
         },
       },

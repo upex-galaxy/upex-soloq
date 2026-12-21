@@ -52,6 +52,7 @@ import { PaginationControls } from '@/components/invoices/pagination-controls';
 import { MarkAsPaidDialog } from '@/components/invoices/mark-as-paid-dialog';
 import { SendInvoiceDialog } from '@/components/invoices/send-invoice-dialog';
 import { INVOICE_STATUS_OPTIONS, type InvoiceStatus } from '@/lib/types';
+import { formatCalendarDate } from '@/lib/utils/date-format';
 import {
   sanitizeInvoiceDateRange,
   validateInvoiceDateRangeInput,
@@ -89,15 +90,6 @@ function formatCurrency(amount: number): string {
     style: 'currency',
     currency: 'USD',
   }).format(amount);
-}
-
-function formatDate(dateString: string | null): string {
-  if (!dateString) return '-';
-  return new Date(dateString).toLocaleDateString('en-US', {
-    day: '2-digit',
-    month: 'short',
-    year: 'numeric',
-  });
 }
 
 function InvoicesPageContent() {
@@ -593,10 +585,10 @@ function InvoicesPageContent() {
                           {formatCurrency(invoice.total ?? 0)}
                         </TableCell>
                         <TableCell className="text-muted-foreground">
-                          {formatDate(invoice.issue_date)}
+                          {formatCalendarDate(invoice.issue_date)}
                         </TableCell>
                         <TableCell className="text-muted-foreground">
-                          {formatDate(invoice.due_date)}
+                          {formatCalendarDate(invoice.due_date)}
                         </TableCell>
                         <TableCell>
                           {invoice.status === 'draft' && (

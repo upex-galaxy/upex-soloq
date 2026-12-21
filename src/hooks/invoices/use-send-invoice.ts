@@ -69,7 +69,7 @@ export function useSendInvoice(): UseSendInvoiceResult {
       const result = await response.json();
       return result.data;
     },
-    onSuccess: (_, invoiceId) => {
+    onSettled: (_data, _error, invoiceId) => {
       // Invalidate invoice detail query
       queryClient.invalidateQueries({ queryKey: ['invoice', invoiceId] });
       // Invalidate invoices list to reflect status change

@@ -2,6 +2,11 @@ import { NextResponse } from 'next/server';
 import { createServerFromRequest } from '@/lib/supabase/server';
 import { createInvoiceApiSchema } from '@/lib/validations/invoice';
 import {
+  INVALID_DATE_RANGE_ERROR,
+  applyIssueDateRange,
+  parseInvoiceDateRange,
+} from '@/lib/validations/invoice-date-range';
+import {
   calculateTax,
   calculateTotal,
   calculateDiscountAmount,
@@ -360,9 +365,11 @@ export async function POST(request: Request): Promise<NextResponse<CreateInvoice
  *   then sent & nearest due, then others). See src/lib/utils/overdue.ts.
  * - sortOrder: 'asc' | 'desc' (default: 'desc') - Sort direction.
  *   Ignored when sortBy='urgency' (urgency always ranks most-urgent first).
+ * - dateFrom / dateTo: YYYY-MM-DD (optional) - Inclusive issue_date range
  *
  * Responses:
  * - 200: List of invoices with pagination
+ * - 400: Invalid date range
  * - 401: Unauthorized
  * - 500: Internal server error
  */
@@ -386,6 +393,14 @@ export async function GET(request: Request): Promise<NextResponse<ListInvoicesRe
     const page = Math.max(1, parseInt(url.searchParams.get('page') || '1', 10));
     const limit = Math.min(50, Math.max(1, parseInt(url.searchParams.get('limit') || '20', 10)));
     const offset = (page - 1) * limit;
+
+    const dateRange = parseInvoiceDateRange(
+      url.searchParams.get('dateFrom'),
+      url.searchParams.get('dateTo')
+    );
+    if (!dateRange.success) {
+      return NextResponse.json({ error: INVALID_DATE_RANGE_ERROR }, { status: 400 });
+    }
 
     // Sort params
     const validSortFields = ['created_at', 'updated_at', 'issue_date', 'due_date', 'total', 'invoice_number', 'status', 'urgency'];
@@ -435,7 +450,7 @@ export async function GET(request: Request): Promise<NextResponse<ListInvoicesRe
         )
         .is('deleted_at', null);
 
-      searchQuery = applyOrdering(searchQuery);
+      searchQuery = applyOrdering(applyIssueDateRange(searchQuery, dateRange.data));
 
       if (status) {
         searchQuery = searchQuery.eq('status', status);
@@ -491,7 +506,7 @@ export async function GET(request: Request): Promise<NextResponse<ListInvoicesRe
       )
       .is('deleted_at', null);
 
-    query = applyOrdering(query);
+    query = applyOrdering(applyIssueDateRange(query, dateRange.data));
     query = query.range(offset, offset + limit - 1);
 
     // Apply status filter if provided

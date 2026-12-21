@@ -4,7 +4,7 @@ import { Suspense, useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { motion } from 'framer-motion';
-import { Plus, FileText, AlertCircle, Search, X, CheckCircle, Send } from 'lucide-react';
+import { Plus, FileText, AlertCircle, Search, X, CheckCircle, Send, CalendarX } from 'lucide-react';
 
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -52,6 +52,10 @@ import { PaginationControls } from '@/components/invoices/pagination-controls';
 import { MarkAsPaidDialog } from '@/components/invoices/mark-as-paid-dialog';
 import { SendInvoiceDialog } from '@/components/invoices/send-invoice-dialog';
 import { INVOICE_STATUS_OPTIONS, type InvoiceStatus } from '@/lib/types';
+import {
+  sanitizeInvoiceDateRange,
+  validateInvoiceDateRangeInput,
+} from '@/lib/validations/invoice-date-range';
 
 type StatusFilterValue = InvoiceStatus | 'all';
 
@@ -105,6 +109,21 @@ function InvoicesPageContent() {
   const statusFilter = parseStatusParam(searchParams.get('status'));
   const urlSearch = searchParams.get('q') ?? '';
   const currentPage = parsePageParam(searchParams.get('page'));
+  const rawDateFrom = searchParams.get('dateFrom');
+  const rawDateTo = searchParams.get('dateTo');
+  const { dateFrom: urlDateFrom, dateTo: urlDateTo } = sanitizeInvoiceDateRange(rawDateFrom, rawDateTo);
+  const urlDateFromValue = urlDateFrom ?? '';
+  const urlDateToValue = urlDateTo ?? '';
+
+  const [dateFromInput, setDateFromInput] = useState<string>(urlDateFromValue);
+  const [dateToInput, setDateToInput] = useState<string>(urlDateToValue);
+  const [dateRangeError, setDateRangeError] = useState<string | null>(null);
+
+  useEffect(() => {
+    setDateFromInput(urlDateFromValue);
+    setDateToInput(urlDateToValue);
+    setDateRangeError(null);
+  }, [urlDateFromValue, urlDateToValue]);
 
   // Local state mirrors the search input so typing is responsive; URL is
   // updated on debounce to keep the source of truth stable and shareable.
@@ -159,6 +178,16 @@ function InvoicesPageContent() {
     router.replace(nextUrl, { scroll: false });
   }, [debouncedSearch, urlSearch, buildUrl, router]);
 
+  useEffect(() => {
+    const dirtyFrom = rawDateFrom !== null && rawDateFrom !== urlDateFromValue;
+    const dirtyTo = rawDateTo !== null && rawDateTo !== urlDateToValue;
+    if (!dirtyFrom && !dirtyTo) return;
+    router.replace(
+      buildUrl({ dateFrom: urlDateFromValue || null, dateTo: urlDateToValue || null }),
+      { scroll: false }
+    );
+  }, [rawDateFrom, rawDateTo, urlDateFromValue, urlDateToValue, buildUrl, router]);
+
   const {
     data: invoices,
     pagination,
@@ -169,6 +198,8 @@ function InvoicesPageContent() {
   } = useInvoices({
     status: statusFilter === 'all' ? undefined : statusFilter,
     search: debouncedSearch || undefined,
+    dateFrom: urlDateFrom,
+    dateTo: urlDateTo,
     page: currentPage,
     limit: 20,
   });
@@ -185,6 +216,26 @@ function InvoicesPageContent() {
   const handleSearchChange = (value: string) => {
     // Only update local state here — the debounced effect above writes to URL.
     setSearchQuery(value);
+  };
+
+  const handleApplyDateRange = () => {
+    const validationError = validateInvoiceDateRangeInput(dateFromInput, dateToInput);
+    if (validationError) {
+      setDateRangeError(validationError);
+      return;
+    }
+    setDateRangeError(null);
+    router.replace(
+      buildUrl({ dateFrom: dateFromInput || null, dateTo: dateToInput || null, page: null }),
+      { scroll: false }
+    );
+  };
+
+  const handleClearDateRange = () => {
+    setDateFromInput('');
+    setDateToInput('');
+    setDateRangeError(null);
+    router.replace(buildUrl({ dateFrom: null, dateTo: null, page: null }), { scroll: false });
   };
 
   const handlePageChange = (nextPage: number) => {
@@ -211,6 +262,7 @@ function InvoicesPageContent() {
   const tabCounts = STATUS_TABS.map(tab => ({ ...tab, count: getTabCount(tab.value) }));
   const hasSearch = debouncedSearch.trim().length > 0;
   const hasStatusFilter = statusFilter !== 'all';
+  const hasDateRange = Boolean(urlDateFrom || urlDateTo);
 
   return (
     <motion.div
@@ -291,6 +343,59 @@ function InvoicesPageContent() {
         </div>
       </motion.div>
 
+      {/* Issue date range */}
+      <motion.div variants={itemVariants}>
+        <div className="space-y-2" data-testid="date-range-filter">
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-end">
+            <div className="space-y-1">
+              <label htmlFor="invoice-date-from" className="text-sm font-medium">
+                Desde
+              </label>
+              <Input
+                id="invoice-date-from"
+                type="date"
+                value={dateFromInput}
+                onChange={e => setDateFromInput(e.target.value)}
+                aria-invalid={dateRangeError ? true : undefined}
+                data-testid="date-from-input"
+              />
+            </div>
+            <div className="space-y-1">
+              <label htmlFor="invoice-date-to" className="text-sm font-medium">
+                Hasta
+              </label>
+              <Input
+                id="invoice-date-to"
+                type="date"
+                value={dateToInput}
+                onChange={e => setDateToInput(e.target.value)}
+                aria-invalid={dateRangeError ? true : undefined}
+                data-testid="date-to-input"
+              />
+            </div>
+            <Button type="button" onClick={handleApplyDateRange} data-testid="date-range-apply-button">
+              Aplicar
+            </Button>
+            {(hasDateRange || dateFromInput || dateToInput) && (
+              <Button
+                type="button"
+                variant="outline"
+                onClick={handleClearDateRange}
+                data-testid="date-range-clear-button"
+              >
+                <X className="mr-2 h-4 w-4" />
+                Limpiar fechas
+              </Button>
+            )}
+          </div>
+          {dateRangeError && (
+            <p className="text-sm text-destructive" role="alert" data-testid="date-range-error">
+              {dateRangeError}
+            </p>
+          )}
+        </div>
+      </motion.div>
+
       {/* Content */}
       <motion.div variants={itemVariants}>
       <Card className="card-elevated border-border/50">
@@ -340,17 +445,39 @@ function InvoicesPageContent() {
           {!isLoading && !isError && invoices.length === 0 && (
             <div
               className="flex flex-col items-center justify-center py-12 text-center"
-              data-testid={hasSearch ? 'invoice-no-results-state' : 'invoice-empty-state'}
+              data-testid={
+                hasDateRange
+                  ? 'invoice-date-range-empty-state'
+                  : hasSearch
+                    ? 'invoice-no-results-state'
+                    : 'invoice-empty-state'
+              }
             >
               <div className="flex h-16 w-16 items-center justify-center rounded-full bg-muted mb-4">
-                {hasSearch ? (
+                {hasDateRange ? (
+                  <CalendarX className="h-8 w-8 text-muted-foreground" />
+                ) : hasSearch ? (
                   <Search className="h-8 w-8 text-muted-foreground" />
                 ) : (
                   <FileText className="h-8 w-8 text-muted-foreground" />
                 )}
               </div>
 
-              {hasSearch ? (
+              {hasDateRange ? (
+                <>
+                  <h3 className="text-lg font-medium">No hay facturas en este rango de fechas</h3>
+                  <p className="text-muted-foreground max-w-md mb-4">
+                    Prueba con otro rango o revisa los demás filtros.
+                  </p>
+                  <Button
+                    variant="outline"
+                    onClick={handleClearDateRange}
+                    data-testid="invoice-clear-date-range-button"
+                  >
+                    Limpiar fechas
+                  </Button>
+                </>
+              ) : hasSearch ? (
                 <>
                   <h3 className="text-lg font-medium">No se encontraron facturas</h3>
                   <p className="text-muted-foreground max-w-md mb-4">

@@ -23,6 +23,8 @@ type InvoiceSortField =
 interface UseInvoicesOptions {
   status?: InvoiceStatus;
   search?: string;
+  dateFrom?: string;
+  dateTo?: string;
   page?: number;
   limit?: number;
   sortBy?: InvoiceSortField;
@@ -64,17 +66,19 @@ interface FetchInvoicesError {
  * const { data: drafts } = useInvoices({ status: 'draft' });
  */
 export function useInvoices(options?: UseInvoicesOptions): UseInvoicesResult {
-  const { status, search, page = 1, limit = 20, sortBy = 'created_at', sortOrder = 'desc' } = options || {};
+  const { status, search, dateFrom, dateTo, page = 1, limit = 20, sortBy = 'created_at', sortOrder = 'desc' } = options || {};
 
   const query = useQuery<
     { invoices: InvoiceWithClient[]; pagination: PaginationInfo },
     FetchInvoicesError
   >({
-    queryKey: ['invoices', { status, search, page, limit, sortBy, sortOrder }],
+    queryKey: ['invoices', { status, search, dateFrom, dateTo, page, limit, sortBy, sortOrder }],
     queryFn: async () => {
       const params = new URLSearchParams();
       if (status) params.set('status', status);
       if (search) params.set('search', search);
+      if (dateFrom) params.set('dateFrom', dateFrom);
+      if (dateTo) params.set('dateTo', dateTo);
       params.set('page', page.toString());
       params.set('limit', limit.toString());
       params.set('sortBy', sortBy);

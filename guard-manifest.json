@@ -11,6 +11,17 @@
       ]
     },
     {
+      "name": "billing",
+      "door": "src/features/billing/index.ts",
+      "exports": [
+        "BillingFeatureResult",
+        "CheckoutResponse",
+        "WebhookResponse",
+        "createProCheckout",
+        "handleStripeWebhook"
+      ]
+    },
+    {
       "name": "clients",
       "door": "src/features/clients/index.ts",
       "exports": [

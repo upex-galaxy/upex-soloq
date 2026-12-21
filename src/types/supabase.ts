@@ -462,6 +462,36 @@ export type Database = {
         }
         Relationships: []
       }
+      subscription_events: {
+        Row: {
+          event_created: string
+          event_id: string
+          event_type: string
+          id: string
+          outcome: string
+          processed_at: string
+          user_id: string
+        }
+        Insert: {
+          event_created: string
+          event_id: string
+          event_type: string
+          id?: string
+          outcome: string
+          processed_at?: string
+          user_id: string
+        }
+        Update: {
+          event_created?: string
+          event_id?: string
+          event_type?: string
+          id?: string
+          outcome?: string
+          processed_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       subscription: {
         Row: {
           cancel_at_period_end: boolean | null
@@ -509,7 +539,19 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
-      [_ in never]: never
+      apply_checkout_completed: {
+        Args: {
+          p_customer_id: string
+          p_event_created: string
+          p_event_id: string
+          p_event_type: string
+          p_period_end: string
+          p_period_start: string
+          p_subscription_id: string
+          p_user_id: string
+        }
+        Returns: string
+      }
     }
     Enums: {
       discount_type: "percentage" | "fixed"

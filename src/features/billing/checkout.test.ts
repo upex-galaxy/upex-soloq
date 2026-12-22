@@ -72,7 +72,7 @@ describe('createProCheckout', () => {
   it('reuses an existing Stripe customer instead of creating another', async () => {
     const { deps, created } = build({
       snapshot: {
-        snapshot: { plan: 'free', status: 'active', stripeCustomerId: 'cus_existing' },
+        snapshot: { plan: 'free', status: 'active', stripeCustomerId: 'cus_existing', updatedAt: null, currentPeriodEnd: null },
         error: null,
       },
     });
@@ -84,13 +84,40 @@ describe('createProCheckout', () => {
   it('409 and no Stripe session when the user is already Pro', async () => {
     const { deps, created } = build({
       snapshot: {
-        snapshot: { plan: 'pro', status: 'active', stripeCustomerId: 'cus_1' },
+        snapshot: { plan: 'pro', status: 'active', stripeCustomerId: 'cus_1', updatedAt: null, currentPeriodEnd: null },
         error: null,
       },
     });
     const result = await createProCheckout({ request: request() }, deps);
     expect(result.status).toBe(409);
     expect(created).toHaveLength(0);
+  });
+
+  it('409 and no Stripe session for a Pro user in past_due inside the grace period', async () => {
+    const updatedAt = new Date(Date.now() - 2 * 24 * 60 * 60 * 1000).toISOString();
+    const { deps, created } = build({
+      snapshot: {
+        snapshot: { plan: 'pro', status: 'past_due', stripeCustomerId: 'cus_1', updatedAt, currentPeriodEnd: null },
+        error: null,
+      },
+    });
+    const result = await createProCheckout({ request: request() }, deps);
+    expect(result.status).toBe(409);
+    expect(result.body.error).toContain('Ya tienes el plan Pro');
+    expect(created).toHaveLength(0);
+  });
+
+  it('allows checkout once the past_due grace has expired', async () => {
+    const updatedAt = new Date(Date.now() - 8 * 24 * 60 * 60 * 1000).toISOString();
+    const { deps, created } = build({
+      snapshot: {
+        snapshot: { plan: 'pro', status: 'past_due', stripeCustomerId: 'cus_1', updatedAt, currentPeriodEnd: null },
+        error: null,
+      },
+    });
+    const result = await createProCheckout({ request: request() }, deps);
+    expect(result.status).toBe(200);
+    expect(created).toHaveLength(1);
   });
 
   it('500 when the subscription lookup fails', async () => {

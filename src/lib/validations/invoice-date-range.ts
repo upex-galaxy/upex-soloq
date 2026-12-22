@@ -6,7 +6,7 @@ export const INVALID_DATE_RANGE_ERROR = 'Datos inválidos';
 const ISO_DAY = /^\d{4}-\d{2}-\d{2}$/;
 
 export function isValidIsoDay(value: string): boolean {
-  if (!ISO_DAY.test(value)) return false;
+  if (!ISO_DAY.test(value) || value < '0001-01-01') return false;
   const parsed = new Date(`${value}T00:00:00Z`);
   return !Number.isNaN(parsed.getTime()) && parsed.toISOString().slice(0, 10) === value;
 }

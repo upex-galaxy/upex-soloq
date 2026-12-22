@@ -442,7 +442,7 @@ function InvoicesPageContent() {
           )}
 
           {/* Empty state */}
-          {!isLoading && !isError && invoices.length === 0 && (
+          {!isLoading && !isError && invoices.length === 0 && (pagination?.total ?? 0) === 0 && (
             <div
               className="flex flex-col items-center justify-center py-12 text-center"
               data-testid={
@@ -528,7 +528,7 @@ function InvoicesPageContent() {
           )}
 
           {/* Invoices table */}
-          {!isLoading && !isError && invoices.length > 0 && (
+          {!isLoading && !isError && (invoices.length > 0 || (pagination?.total ?? 0) > 0) && (
             <>
               <div className="rounded-lg border border-border/50 overflow-hidden" data-testid="invoice-list">
                 <Table>

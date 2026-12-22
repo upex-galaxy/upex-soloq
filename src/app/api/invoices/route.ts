@@ -489,10 +489,11 @@ export async function GET(request: Request): Promise<NextResponse<ListInvoicesRe
     }
 
     // Standard query (no search) — uses DB-level pagination
-    let query = supabase
-      .from('invoices')
-      .select(
-        `
+    const buildListQuery = () => {
+      let q = supabase
+        .from('invoices')
+        .select(
+          `
         *,
         client:clients!inner (
           id,
@@ -502,19 +503,28 @@ export async function GET(request: Request): Promise<NextResponse<ListInvoicesRe
           tax_id
         )
       `,
-        { count: 'exact' }
-      )
-      .is('deleted_at', null);
+          { count: 'exact' }
+        )
+        .is('deleted_at', null);
 
-    query = applyOrdering(applyIssueDateRange(query, dateRange.data));
-    query = query.range(offset, offset + limit - 1);
+      q = applyOrdering(applyIssueDateRange(q, dateRange.data));
+      if (status) {
+        q = q.eq('status', status);
+      }
+      return q;
+    };
 
-    // Apply status filter if provided
-    if (status) {
-      query = query.eq('status', status);
+    let { data: invoices, error: queryError, count } = await buildListQuery().range(
+      offset,
+      offset + limit - 1
+    );
+
+    if (queryError?.code === 'PGRST103') {
+      const countResult = await buildListQuery().range(0, 0);
+      invoices = [];
+      queryError = countResult.error;
+      count = countResult.count;
     }
-
-    const { data: invoices, error: queryError, count } = await query;
 
     if (queryError) {
       console.error('Error fetching invoices:', queryError);

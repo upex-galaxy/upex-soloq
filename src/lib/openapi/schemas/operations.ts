@@ -137,6 +137,20 @@ registry.registerPath({
     query: z.object({
       status: InvoiceStatusSchema.optional(),
       search: z.string().optional(),
+      dateFrom: z
+        .string()
+        .regex(/^\d{4}-\d{2}-\d{2}$/)
+        .optional()
+        .openapi({ description: 'Issue date lower bound, YYYY-MM-DD, inclusive', example: '2026-01-01' }),
+      dateTo: z
+        .string()
+        .regex(/^\d{4}-\d{2}-\d{2}$/)
+        .optional()
+        .openapi({ description: 'Issue date upper bound, YYYY-MM-DD, inclusive', example: '2026-12-31' }),
+      sortBy: z
+        .enum(['created_at', 'updated_at', 'issue_date', 'due_date', 'total', 'invoice_number', 'status', 'urgency'])
+        .optional(),
+      sortOrder: z.enum(['asc', 'desc']).optional(),
       page: z.coerce.number().int().positive().optional(),
       limit: z.coerce.number().int().positive().max(50).optional(),
     }),
@@ -145,6 +159,10 @@ registry.registerPath({
     200: {
       description: 'Paginated invoice list',
       content: { 'application/json': { schema: ListInvoicesResponseSchema } },
+    },
+    400: {
+      description: 'Datos inválidos',
+      content: { 'application/json': { schema: ErrorResponseSchema } },
     },
     401: {
       description: 'Unauthorized',

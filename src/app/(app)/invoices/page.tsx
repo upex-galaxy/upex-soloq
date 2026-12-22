@@ -4,7 +4,19 @@ import { Suspense, useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { motion } from 'framer-motion';
-import { Plus, FileText, AlertCircle, Search, X, CheckCircle, Send, CalendarX } from 'lucide-react';
+import {
+  Plus,
+  FileText,
+  AlertCircle,
+  Search,
+  X,
+  CheckCircle,
+  Send,
+  CalendarX,
+  ArrowUp,
+  ArrowDown,
+  ArrowUpDown,
+} from 'lucide-react';
 
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -12,6 +24,11 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Badge } from '@/components/ui/badge';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { isInvoiceOverdue, getDaysOverdue, formatDaysOverdue } from '@/lib/utils/overdue';
+import {
+  getNextInvoiceSort,
+  parseInvoiceSort,
+  type InvoiceSortColumn,
+} from '@/lib/utils/invoice-sort';
 
 // Animation variants
 const containerVariants = {
@@ -109,6 +126,7 @@ function InvoicesPageContent() {
   const statusFilter = parseStatusParam(searchParams.get('status'));
   const urlSearch = searchParams.get('q') ?? '';
   const currentPage = parsePageParam(searchParams.get('page'));
+  const sort = parseInvoiceSort(searchParams.get('sortBy'), searchParams.get('sortOrder'));
   const rawDateFrom = searchParams.get('dateFrom');
   const rawDateTo = searchParams.get('dateTo');
   const { dateFrom: urlDateFrom, dateTo: urlDateTo } = sanitizeInvoiceDateRange(rawDateFrom, rawDateTo);
@@ -202,6 +220,8 @@ function InvoicesPageContent() {
     dateTo: urlDateTo,
     page: currentPage,
     limit: 20,
+    sortBy: sort?.sortBy,
+    sortOrder: sort?.sortOrder,
   });
 
   const handleTabChange = (value: string) => {
@@ -236,6 +256,35 @@ function InvoicesPageContent() {
     setDateToInput('');
     setDateRangeError(null);
     router.replace(buildUrl({ dateFrom: null, dateTo: null, page: null }), { scroll: false });
+  };
+
+  const handleSortChange = (column: InvoiceSortColumn) => {
+    const next = getNextInvoiceSort(sort, column);
+    router.replace(
+      buildUrl({ sortBy: next.sortBy, sortOrder: next.sortOrder, page: null }),
+      { scroll: false }
+    );
+  };
+
+  const renderSortableHead = (column: InvoiceSortColumn, label: string, className?: string) => {
+    const active = sort?.sortBy === column;
+    const Icon = !active ? ArrowUpDown : sort.sortOrder === 'asc' ? ArrowUp : ArrowDown;
+    return (
+      <TableHead
+        className={className}
+        aria-sort={!active ? undefined : sort.sortOrder === 'asc' ? 'ascending' : 'descending'}
+      >
+        <button
+          type="button"
+          onClick={() => handleSortChange(column)}
+          className={`inline-flex items-center gap-1 font-semibold hover:text-foreground ${className?.includes('text-right') ? 'flex-row-reverse' : ''}`}
+          data-testid={`sort-header-${column}`}
+        >
+          {label}
+          <Icon className={`h-3.5 w-3.5 ${active ? '' : 'text-muted-foreground/50'}`} />
+        </button>
+      </TableHead>
+    );
   };
 
   const handlePageChange = (nextPage: number) => {
@@ -537,9 +586,9 @@ function InvoicesPageContent() {
                       <TableHead className="font-semibold">Número</TableHead>
                       <TableHead className="font-semibold">Cliente</TableHead>
                       <TableHead className="font-semibold">Estado</TableHead>
-                      <TableHead className="text-right font-semibold">Total</TableHead>
-                      <TableHead className="font-semibold">Fecha</TableHead>
-                      <TableHead className="font-semibold">Vencimiento</TableHead>
+                      {renderSortableHead('total', 'Total', 'text-right')}
+                      {renderSortableHead('issue_date', 'Fecha')}
+                      {renderSortableHead('due_date', 'Vencimiento')}
                       <TableHead className="font-semibold w-[80px]">Acción</TableHead>
                     </TableRow>
                   </TableHeader>

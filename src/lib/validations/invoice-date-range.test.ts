@@ -14,6 +14,13 @@ describe('isValidIsoDay', () => {
     expect(isValidIsoDay('2028-02-29')).toBe(true);
   });
 
+  test('rejects year 0000 and accepts 0001 and 9999', () => {
+    expect(isValidIsoDay('0000-01-01')).toBe(false);
+    expect(isValidIsoDay('0000-12-31')).toBe(false);
+    expect(isValidIsoDay('0001-01-01')).toBe(true);
+    expect(isValidIsoDay('9999-12-31')).toBe(true);
+  });
+
   test.each(['abc', '2026-13-45', '2026-12-31T23:59:59', '2027-02-29', '2026-1-1', ''])(
     'rejects %p',
     value => {

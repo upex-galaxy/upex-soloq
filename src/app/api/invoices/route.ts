@@ -427,7 +427,7 @@ export async function GET(request: Request): Promise<NextResponse<ListInvoicesRe
       }
       const sorted = q.order(sortBy, {
         ascending: sortOrder === 'asc',
-        nullsFirst: false,
+        nullsFirst: sortBy === 'total' && sortOrder === 'asc',
       });
       if (sortBy === 'created_at') return sorted.order('id', { ascending: false });
       return sorted.order('created_at', { ascending: false }).order('id', { ascending: false });

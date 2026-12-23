@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'bun:test';
-import { getNextInvoiceSort, parseInvoiceSort } from './invoice-sort';
+import { getNextInvoiceSort, parseInvoiceSort, sanitizeInvoiceSortParams } from './invoice-sort';
 
 describe('parseInvoiceSort', () => {
   it('returns null when no sort is in the URL', () => {
@@ -76,5 +76,30 @@ describe('getNextInvoiceSort', () => {
       sortBy: 'issue_date',
       sortOrder: 'desc',
     });
+  });
+});
+
+describe('sanitizeInvoiceSortParams', () => {
+  it('keeps a valid pair untouched', () => {
+    expect(sanitizeInvoiceSortParams('total', 'asc')).toEqual({ sortBy: 'total', sortOrder: 'asc' });
+  });
+
+  it('keeps a valid sortBy that has no sortOrder', () => {
+    expect(sanitizeInvoiceSortParams('due_date', null)).toEqual({ sortBy: 'due_date', sortOrder: null });
+  });
+
+  it.each(['abc', 'TOTAL', 'urgency', 'status', 'invoice_number', 'created_at', 'updated_at'])(
+    'drops both params for invalid sortBy %s',
+    sortBy => {
+      expect(sanitizeInvoiceSortParams(sortBy, 'asc')).toEqual({ sortBy: null, sortOrder: null });
+    }
+  );
+
+  it.each(['xyz', 'ASC', 'up'])('drops only sortOrder %s when sortBy is valid', sortOrder => {
+    expect(sanitizeInvoiceSortParams('total', sortOrder)).toEqual({ sortBy: 'total', sortOrder: null });
+  });
+
+  it.each(['asc', 'desc'])('drops sortOrder %s when sortBy is missing', sortOrder => {
+    expect(sanitizeInvoiceSortParams(null, sortOrder)).toEqual({ sortBy: null, sortOrder: null });
   });
 });

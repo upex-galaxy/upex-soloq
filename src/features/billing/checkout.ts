@@ -66,8 +66,19 @@ export async function createProCheckout(
       return { status: 500, body: { error: 'No pudimos iniciar el pago. Intenta de nuevo.' } };
     }
 
-    if (hasProAccess(snapshot)) {
-      return { status: 409, body: { error: 'Ya tienes el plan Pro' } };
+    if (
+      snapshot &&
+      hasProAccess({
+        plan: snapshot.plan,
+        status: snapshot.status,
+        updated_at: snapshot.updatedAt,
+        current_period_end: snapshot.currentPeriodEnd,
+      })
+    ) {
+      return {
+        status: 409,
+        body: { error: 'Ya tienes el plan Pro. Si tu pago esta pendiente, actualiza tu metodo de pago en lugar de iniciar otro cobro.' },
+      };
     }
 
     const origin = new URL(input.request.url).origin;

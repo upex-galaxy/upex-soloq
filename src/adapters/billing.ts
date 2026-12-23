@@ -26,6 +26,8 @@ export interface SubscriptionSnapshot {
   plan: Database['public']['Enums']['subscription_plan'] | null;
   status: Database['public']['Enums']['subscription_status'] | null;
   stripeCustomerId: string | null;
+  updatedAt: string | null;
+  currentPeriodEnd: string | null;
 }
 
 export function readStripeEnv(name: 'STRIPE_SECRET_KEY' | 'STRIPE_WEBHOOK_SECRET' | 'STRIPE_PRO_PRICE_ID') {
@@ -46,7 +48,7 @@ export async function findSubscriptionSnapshot(input: {
 }): Promise<{ snapshot: SubscriptionSnapshot | null; error: unknown }> {
   const { data, error } = await input.supabase
     .from('subscription')
-    .select('plan, status, stripe_customer_id')
+    .select('plan, status, stripe_customer_id, updated_at, current_period_end')
     .eq('user_id', input.userId)
     .maybeSingle();
 
@@ -54,7 +56,13 @@ export async function findSubscriptionSnapshot(input: {
   if (!data) return { snapshot: null, error: null };
 
   return {
-    snapshot: { plan: data.plan, status: data.status, stripeCustomerId: data.stripe_customer_id },
+    snapshot: {
+      plan: data.plan,
+      status: data.status,
+      stripeCustomerId: data.stripe_customer_id,
+      updatedAt: data.updated_at,
+      currentPeriodEnd: data.current_period_end,
+    },
     error: null,
   };
 }

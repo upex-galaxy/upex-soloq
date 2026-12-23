@@ -25,6 +25,17 @@ export function parseInvoiceSort(
   };
 }
 
+export function sanitizeInvoiceSortParams(
+  rawSortBy: string | null,
+  rawSortOrder: string | null
+): { sortBy: string | null; sortOrder: string | null } {
+  if (!rawSortBy || !SORT_COLUMNS.includes(rawSortBy as InvoiceSortColumn)) {
+    return { sortBy: null, sortOrder: null };
+  }
+  const validOrder = rawSortOrder === 'asc' || rawSortOrder === 'desc';
+  return { sortBy: rawSortBy, sortOrder: validOrder ? rawSortOrder : null };
+}
+
 export function getNextInvoiceSort(
   current: InvoiceSort | null,
   column: InvoiceSortColumn

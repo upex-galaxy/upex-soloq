@@ -68,7 +68,7 @@ interface FetchInvoicesError {
 export function useInvoices(options?: UseInvoicesOptions): UseInvoicesResult {
   const { status, search, dateFrom, dateTo, page = 1, limit = 20, sortBy = 'created_at', sortOrder = 'desc' } = options || {};
 
-  const filterKey = JSON.stringify({ status, search, dateFrom, dateTo, page, limit });
+  const filterKey = JSON.stringify({ status, search, dateFrom, dateTo, limit });
 
   const query = useQuery<
     { invoices: InvoiceWithClient[]; pagination: PaginationInfo },
@@ -83,10 +83,11 @@ export function useInvoices(options?: UseInvoicesOptions): UseInvoicesResult {
         search: previousKey.search,
         dateFrom: previousKey.dateFrom,
         dateTo: previousKey.dateTo,
-        page: previousKey.page,
         limit: previousKey.limit,
       });
-      return previousFilterKey === filterKey ? previousData : undefined;
+      if (previousFilterKey !== filterKey) return undefined;
+      const sortChanged = previousKey.sortBy !== sortBy || previousKey.sortOrder !== sortOrder;
+      return previousKey.page === page || sortChanged ? previousData : undefined;
     },
     queryFn: async () => {
       const params = new URLSearchParams();

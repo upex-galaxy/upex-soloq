@@ -27,6 +27,7 @@ import { isInvoiceOverdue, getDaysOverdue, formatDaysOverdue } from '@/lib/utils
 import {
   getNextInvoiceSort,
   parseInvoiceSort,
+  sanitizeInvoiceSortParams,
   type InvoiceSortColumn,
 } from '@/lib/utils/invoice-sort';
 
@@ -118,7 +119,9 @@ function InvoicesPageContent() {
   const statusFilter = parseStatusParam(searchParams.get('status'));
   const urlSearch = searchParams.get('q') ?? '';
   const currentPage = parsePageParam(searchParams.get('page'));
-  const sort = parseInvoiceSort(searchParams.get('sortBy'), searchParams.get('sortOrder'));
+  const rawSortBy = searchParams.get('sortBy');
+  const rawSortOrder = searchParams.get('sortOrder');
+  const sort = parseInvoiceSort(rawSortBy, rawSortOrder);
   const rawDateFrom = searchParams.get('dateFrom');
   const rawDateTo = searchParams.get('dateTo');
   const { dateFrom: urlDateFrom, dateTo: urlDateTo } = sanitizeInvoiceDateRange(rawDateFrom, rawDateTo);
@@ -197,6 +200,12 @@ function InvoicesPageContent() {
       { scroll: false }
     );
   }, [rawDateFrom, rawDateTo, urlDateFromValue, urlDateToValue, buildUrl, router]);
+
+  useEffect(() => {
+    const clean = sanitizeInvoiceSortParams(rawSortBy, rawSortOrder);
+    if (clean.sortBy === rawSortBy && clean.sortOrder === rawSortOrder) return;
+    router.replace(buildUrl({ sortBy: clean.sortBy, sortOrder: clean.sortOrder }), { scroll: false });
+  }, [rawSortBy, rawSortOrder, buildUrl, router]);
 
   const {
     data: invoices,

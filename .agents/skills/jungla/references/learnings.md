@@ -12,3 +12,22 @@ Format: `## AAAA-MM-DD · <title>` then what happened, the evidence, and what to
 - `orca worktree create` should be called without `--reference` when Orca's Jira lookup does not see the target site, and `orca worktree rm` should be followed by `git worktree prune` before deleting branches.
 - A worker's `question` and `worker_done` do not fire `wait-jungla.sh`: always check each active run's mailbox on every wake-up, right after relaunching the watcher.
 - `scripts/bridge.sh write` takes a body file path as its third argument, never raw text; `scripts/bridge.sh announce <KEY> auto ...` resolves the QA Assignee custom field from `.agents/jira-fields.json` (`qa_assignee.id`).
+
+## 2026-12-15 · claude-cloud workers are fire-and-forget
+
+- `cloud-worker.sh` with `claude-cloud` exits as soon as the cloud session is created (it prints `CLOUD_SESSION_URL`); it does not wait for the PR. The PR shows up later on a branch the cloud agent names itself (`claude/...`), not the one in the brief. Find it with `gh pr list` on every wake-up, not by branch name.
+- `exit 124` from the `antigravity-remote` path can hide "Individual quota reached" in the log: read the log tail before relaunching. The dispatch override (no Antigravity while out of quota) lives in `~/.agents/DISPATCH-PREFERENCES.md`; read it before any cloud launch.
+- A keepalive and a watcher both die with their session; after a restart, check `watcher.alive` and relaunch both, and relaunch the keepalive again when its 6 h sleep ends.
+- Several bug PRs on the same route file will conflict on merge; tell the workers to keep their edit small, and warn the owners.
+
+## 2026-12-16 · Cloud-worker PRs lack app-screens evidence, and fixes on one file collide
+
+- A cloud worker's PR fails `edd/evidence` whenever the contract asks `app-screens`: it needs a signed evidence commit from a tester session, which the cloud path does not produce. Plan the evidence step when dispatching an app change.
+- Before asking the owners to merge several fix PRs, simulate the merge order with `git merge-tree` and stack the colliding branches with merge commits.
+
+## 2026-12-16 · acli transitions and Supabase mail checks
+
+- `acli jira workitem transition` can print "unknown error" and still have moved the issue: read the status back before retrying.
+- Some Bug items in `Open` offer only `Re-Open`: check `GET /rest/api/3/issue/<KEY>/transitions` before insisting.
+- A test signup is verifiable end to end without a real inbox: register `delivered+<tag>@resend.dev`, read the mail with `GET https://api.resend.com/emails/<id>`, open the confirm link in the same browser session, then delete the user.
+- In a script REPL, work left unawaited dies when the script returns: await every Jira loop.

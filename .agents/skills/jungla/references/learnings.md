@@ -31,3 +31,24 @@ Format: `## AAAA-MM-DD · <title>` then what happened, the evidence, and what to
 - Some Bug items in `Open` offer only `Re-Open`: check `GET /rest/api/3/issue/<KEY>/transitions` before insisting.
 - A test signup is verifiable end to end without a real inbox: register `delivered+<tag>@resend.dev`, read the mail with `GET https://api.resend.com/emails/<id>`, open the confirm link in the same browser session, then delete the user.
 - In a script REPL, work left unawaited dies when the script returns: await every Jira loop.
+
+## 2026-12-21 · OpenCode launcher off, cloud workers need owner admin merge, Aurora notices
+
+- `orca orchestration worker-start --agent opencode` failed with `agent_unconfigured` (launcher disabled in Orca). The documented fallback is `scripts/cloud-worker.sh` (claude-cloud, Sonnet); do not retry worker-start. Remove any worktree you provisioned first.
+- Every cloud PR (SQ-42, SQ-245, SQ-65, SQ-293) failed only `edd/evidence` and needed 1 review. The owners accepted "merge with admin, evidence taken as good" each time through an Aurora item; ask for it in the same message that hands over the PR, read the owner event on the item, then verify ancestry before touching Jira.
+- Aurora's "ended its turn without answering" notice is not an answer; the item stays open. Only an `Owner:` event on the item counts.
+- `bun run jira:sync-issues get <KEY>` writes local story files into the shared checkout (untracked or modified): expect a dirtier tree after a gank audit and never commit them.
+- A migration approved by the owners ships in the worker's PR but is applied by the conductor right after the merge (`mcp__supabase__apply_migration`), then read back from `information_schema` and `has_function_privilege`.
+- Check `gh pr list` for `claude/` branches on every wake-up; the cloud session never reports.
+
+## 2026-12-22 · Cloud PR branch names vary, owner items stay open all day
+
+- The cloud worker opened its PR on `fix/SQ-356-invoice-list-defects`, not `claude/`. Find the PR with `gh pr list --state all --limit 5`, not by branch prefix.
+- A security defect that needs a migration waits for the owners like any other; Aurora's "ended its turn without answering" notice repeats and is not an answer. Three requests stayed unanswered from 06:00 to 21:00, so ask for the decision early and put the exposure facts (rows at risk, who can exploit) in the first lines.
+
+## 2026-12-23 · Owner order: autonomous merge to staging (Aurora item 617)
+
+- From 2026-12-23 the owners allow the Jungla to merge PRs targeting `staging` by itself, with no admin and no Aurora ask, once `lint`, `types`, `unit` and `repo-gates` pass (`edd/evidence` red does not block). The `StagingAutonomous` ruleset on `staging` needs 0 approvals.
+- Still needs the owner's own answer on an Aurora item: any PR to `main`, database migrations, and secrets or credentials changes. A migration PR keeps the ask even though its file merges to `staging`.
+- Before this order the cloud-PR flow ended in an Aurora admin-merge ask; now it ends in `gh pr merge` by the conductor after the four checks are green, then the usual verify, Jira and tester steps.
+- Owner approvals can sit on an item already in `Done`: at Phase 0 read the `Owner:` events of recent Aurora items, not only the open ones (SQ-361 waited overnight unread).

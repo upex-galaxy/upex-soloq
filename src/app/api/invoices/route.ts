@@ -425,7 +425,12 @@ export async function GET(request: Request): Promise<NextResponse<ListInvoicesRe
           .order('due_date', { ascending: true, nullsFirst: false })
           .order('created_at', { ascending: false });
       }
-      return q.order(sortBy, { ascending: sortOrder === 'asc' });
+      const sorted = q.order(sortBy, {
+        ascending: sortOrder === 'asc',
+        nullsFirst: false,
+      });
+      if (sortBy === 'created_at') return sorted.order('id', { ascending: false });
+      return sorted.order('created_at', { ascending: false }).order('id', { ascending: false });
     };
 
     // Search param

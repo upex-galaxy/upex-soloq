@@ -25,6 +25,7 @@ interface UseInvoicesOptions {
   search?: string;
   dateFrom?: string;
   dateTo?: string;
+  clientId?: string;
   page?: number;
   limit?: number;
   sortBy?: InvoiceSortField;
@@ -66,15 +67,15 @@ interface FetchInvoicesError {
  * const { data: drafts } = useInvoices({ status: 'draft' });
  */
 export function useInvoices(options?: UseInvoicesOptions): UseInvoicesResult {
-  const { status, search, dateFrom, dateTo, page = 1, limit = 20, sortBy = 'created_at', sortOrder = 'desc' } = options || {};
+  const { status, search, dateFrom, dateTo, clientId, page = 1, limit = 20, sortBy = 'created_at', sortOrder = 'desc' } = options || {};
 
-  const filterKey = JSON.stringify({ status, search, dateFrom, dateTo, limit });
+  const filterKey = JSON.stringify({ status, search, dateFrom, dateTo, clientId, limit });
 
   const query = useQuery<
     { invoices: InvoiceWithClient[]; pagination: PaginationInfo },
     FetchInvoicesError
   >({
-    queryKey: ['invoices', { status, search, dateFrom, dateTo, page, limit, sortBy, sortOrder }],
+    queryKey: ['invoices', { status, search, dateFrom, dateTo, clientId, page, limit, sortBy, sortOrder }],
     placeholderData: (previousData, previousQuery) => {
       const previousKey = previousQuery?.queryKey[1] as Record<string, unknown> | undefined;
       if (!previousKey) return undefined;
@@ -83,6 +84,7 @@ export function useInvoices(options?: UseInvoicesOptions): UseInvoicesResult {
         search: previousKey.search,
         dateFrom: previousKey.dateFrom,
         dateTo: previousKey.dateTo,
+        clientId: previousKey.clientId,
         limit: previousKey.limit,
       });
       if (previousFilterKey !== filterKey) return undefined;
@@ -95,6 +97,7 @@ export function useInvoices(options?: UseInvoicesOptions): UseInvoicesResult {
       if (search) params.set('search', search);
       if (dateFrom) params.set('dateFrom', dateFrom);
       if (dateTo) params.set('dateTo', dateTo);
+      if (clientId) params.set('clientId', clientId);
       params.set('page', page.toString());
       params.set('limit', limit.toString());
       params.set('sortBy', sortBy);

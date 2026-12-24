@@ -13,6 +13,7 @@ import {
   CheckCircle,
   Send,
   CalendarX,
+  UserX,
   ArrowUp,
   ArrowDown,
   ArrowUpDown,
@@ -69,6 +70,9 @@ import { InvoiceStatusBadge } from '@/components/invoices/invoice-status-badge';
 import { PaginationControls } from '@/components/invoices/pagination-controls';
 import { MarkAsPaidDialog } from '@/components/invoices/mark-as-paid-dialog';
 import { SendInvoiceDialog } from '@/components/invoices/send-invoice-dialog';
+import { ClientFilter } from '@/components/invoices/client-filter';
+import { useAllClients } from '@/hooks/clients';
+import { sanitizeInvoiceClientId } from '@/lib/validations/invoice-client-filter';
 import { INVOICE_STATUS_OPTIONS, type InvoiceStatus } from '@/lib/types';
 import { formatCalendarDate } from '@/lib/utils/date-format';
 import {
@@ -127,6 +131,8 @@ function InvoicesPageContent() {
   const { dateFrom: urlDateFrom, dateTo: urlDateTo } = sanitizeInvoiceDateRange(rawDateFrom, rawDateTo);
   const urlDateFromValue = urlDateFrom ?? '';
   const urlDateToValue = urlDateTo ?? '';
+  const rawClientId = searchParams.get('clientId');
+  const urlClientId = sanitizeInvoiceClientId(rawClientId);
 
   const [dateFromInput, setDateFromInput] = useState<string>(urlDateFromValue);
   const [dateToInput, setDateToInput] = useState<string>(urlDateToValue);
@@ -202,6 +208,11 @@ function InvoicesPageContent() {
   }, [rawDateFrom, rawDateTo, urlDateFromValue, urlDateToValue, buildUrl, router]);
 
   useEffect(() => {
+    if (rawClientId === null || rawClientId === urlClientId) return;
+    router.replace(buildUrl({ clientId: urlClientId ?? null, page: null }), { scroll: false });
+  }, [rawClientId, urlClientId, buildUrl, router]);
+
+  useEffect(() => {
     const clean = sanitizeInvoiceSortParams(rawSortBy, rawSortOrder);
     if (clean.sortBy === rawSortBy && clean.sortOrder === rawSortOrder) return;
     router.replace(buildUrl({ sortBy: clean.sortBy, sortOrder: clean.sortOrder }), { scroll: false });
@@ -219,6 +230,7 @@ function InvoicesPageContent() {
     search: debouncedSearch || undefined,
     dateFrom: urlDateFrom,
     dateTo: urlDateTo,
+    clientId: urlClientId,
     page: currentPage,
     limit: 20,
     sortBy: sort?.sortBy,
@@ -257,6 +269,21 @@ function InvoicesPageContent() {
     setDateToInput('');
     setDateRangeError(null);
     router.replace(buildUrl({ dateFrom: null, dateTo: null, page: null }), { scroll: false });
+  };
+
+  const {
+    data: allClients,
+    isLoading: isLoadingClients,
+    isError: isClientsError,
+    refetch: refetchClients,
+  } = useAllClients();
+
+  const handleClientSelect = (clientId: string) => {
+    router.replace(buildUrl({ clientId, page: null }), { scroll: false });
+  };
+
+  const handleClearClient = () => {
+    router.replace(buildUrl({ clientId: null, page: null }), { scroll: false });
   };
 
   const handleSortChange = (column: InvoiceSortColumn) => {
@@ -313,6 +340,7 @@ function InvoicesPageContent() {
   const hasSearch = debouncedSearch.trim().length > 0;
   const hasStatusFilter = statusFilter !== 'all';
   const hasDateRange = Boolean(urlDateFrom || urlDateTo);
+  const hasClientFilter = Boolean(urlClientId);
 
   return (
     <motion.div
@@ -446,6 +474,19 @@ function InvoicesPageContent() {
         </div>
       </motion.div>
 
+      {/* Client filter */}
+      <motion.div variants={itemVariants}>
+        <ClientFilter
+          value={urlClientId}
+          clients={allClients ?? []}
+          isLoading={isLoadingClients}
+          isError={isClientsError}
+          onSelect={handleClientSelect}
+          onClear={handleClearClient}
+          onRetry={() => refetchClients()}
+        />
+      </motion.div>
+
       {/* Content */}
       <motion.div variants={itemVariants}>
       <Card className="card-elevated border-border/50">
@@ -500,7 +541,9 @@ function InvoicesPageContent() {
                   ? 'invoice-date-range-empty-state'
                   : hasSearch
                     ? 'invoice-no-results-state'
-                    : 'invoice-empty-state'
+                    : hasClientFilter
+                      ? 'invoice-client-empty-state'
+                      : 'invoice-empty-state'
               }
             >
               <div className="flex h-16 w-16 items-center justify-center rounded-full bg-muted mb-4">
@@ -508,6 +551,8 @@ function InvoicesPageContent() {
                   <CalendarX className="h-8 w-8 text-muted-foreground" />
                 ) : hasSearch ? (
                   <Search className="h-8 w-8 text-muted-foreground" />
+                ) : hasClientFilter ? (
+                  <UserX className="h-8 w-8 text-muted-foreground" />
                 ) : (
                   <FileText className="h-8 w-8 text-muted-foreground" />
                 )}
@@ -543,6 +588,20 @@ function InvoicesPageContent() {
                     data-testid="invoice-clear-search-button"
                   >
                     Limpiar búsqueda
+                  </Button>
+                </>
+              ) : hasClientFilter ? (
+                <>
+                  <h3 className="text-lg font-medium">No hay facturas para este cliente</h3>
+                  <p className="text-muted-foreground max-w-md mb-4">
+                    Prueba con otro cliente o revisa los demás filtros.
+                  </p>
+                  <Button
+                    variant="outline"
+                    onClick={handleClearClient}
+                    data-testid="invoice-clear-client-button"
+                  >
+                    Limpiar cliente
                   </Button>
                 </>
               ) : hasStatusFilter ? (

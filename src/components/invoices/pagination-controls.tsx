@@ -1,6 +1,7 @@
 'use client';
 
 import { ChevronLeft, ChevronRight } from 'lucide-react';
+import { formatPaginationRange } from '@/components/invoices/pagination-range';
 import { Button } from '@/components/ui/button';
 
 interface PaginationControlsProps {
@@ -19,9 +20,6 @@ export function PaginationControls({
   onPageChange,
 }: PaginationControlsProps) {
   if (totalPages <= 1) return null;
-
-  const start = (page - 1) * limit + 1;
-  const end = Math.min(page * limit, total);
 
   // Generate page numbers to display
   const getPageNumbers = (): (number | 'ellipsis')[] => {
@@ -54,7 +52,7 @@ export function PaginationControls({
       data-testid="pagination-controls"
     >
       <p className="text-sm text-muted-foreground">
-        Mostrando {start}-{end} de {total} facturas
+        {formatPaginationRange({ page, limit, total })}
       </p>
 
       <div className="flex items-center gap-1">

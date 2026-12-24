@@ -7,6 +7,10 @@ import {
   parseInvoiceDateRange,
 } from '@/lib/validations/invoice-date-range';
 import {
+  applyInvoiceClientFilter,
+  parseInvoiceClientId,
+} from '@/lib/validations/invoice-client-filter';
+import {
   calculateTax,
   calculateTotal,
   calculateDiscountAmount,
@@ -366,10 +370,11 @@ export async function POST(request: Request): Promise<NextResponse<CreateInvoice
  * - sortOrder: 'asc' | 'desc' (default: 'desc') - Sort direction.
  *   Ignored when sortBy='urgency' (urgency always ranks most-urgent first).
  * - dateFrom / dateTo: YYYY-MM-DD (optional) - Inclusive issue_date range
+ * - clientId: UUID (optional) - Only invoices of this client; empty means no filter
  *
  * Responses:
  * - 200: List of invoices with pagination
- * - 400: Invalid date range
+ * - 400: Invalid date range or malformed clientId
  * - 401: Unauthorized
  * - 500: Internal server error
  */
@@ -401,6 +406,12 @@ export async function GET(request: Request): Promise<NextResponse<ListInvoicesRe
     if (!dateRange.success) {
       return NextResponse.json({ error: INVALID_DATE_RANGE_ERROR }, { status: 400 });
     }
+
+    const clientFilter = parseInvoiceClientId(url.searchParams.get('clientId'));
+    if (!clientFilter.success) {
+      return NextResponse.json({ error: INVALID_DATE_RANGE_ERROR }, { status: 400 });
+    }
+    const clientId = clientFilter.data;
 
     // Sort params
     const validSortFields = ['created_at', 'updated_at', 'issue_date', 'due_date', 'total', 'invoice_number', 'status', 'urgency'];
@@ -455,7 +466,9 @@ export async function GET(request: Request): Promise<NextResponse<ListInvoicesRe
         )
         .is('deleted_at', null);
 
-      searchQuery = applyOrdering(applyIssueDateRange(searchQuery, dateRange.data));
+      searchQuery = applyOrdering(
+        applyInvoiceClientFilter(applyIssueDateRange(searchQuery, dateRange.data), clientId)
+      );
 
       if (status) {
         searchQuery = searchQuery.eq('status', status);
@@ -512,7 +525,7 @@ export async function GET(request: Request): Promise<NextResponse<ListInvoicesRe
         )
         .is('deleted_at', null);
 
-      q = applyOrdering(applyIssueDateRange(q, dateRange.data));
+      q = applyOrdering(applyInvoiceClientFilter(applyIssueDateRange(q, dateRange.data), clientId));
       if (status) {
         q = q.eq('status', status);
       }

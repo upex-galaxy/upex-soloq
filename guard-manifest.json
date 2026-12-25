@@ -16,7 +16,9 @@
       "exports": [
         "BillingFeatureResult",
         "CheckoutResponse",
+        "PortalResponse",
         "WebhookResponse",
+        "createBillingPortal",
         "createProCheckout",
         "handleStripeWebhook"
       ]

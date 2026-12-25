@@ -72,7 +72,7 @@ describe('createProCheckout', () => {
   it('reuses an existing Stripe customer instead of creating another', async () => {
     const { deps, created } = build({
       snapshot: {
-        snapshot: { plan: 'free', status: 'active', stripeCustomerId: 'cus_existing', updatedAt: null, currentPeriodEnd: null },
+        snapshot: { plan: 'free', status: 'active', stripeCustomerId: 'cus_existing', updatedAt: null, currentPeriodEnd: null, cancelAtPeriodEnd: false, cancelAt: null, pastDueSince: null },
         error: null,
       },
     });
@@ -84,7 +84,7 @@ describe('createProCheckout', () => {
   it('409 and no Stripe session when the user is already Pro', async () => {
     const { deps, created } = build({
       snapshot: {
-        snapshot: { plan: 'pro', status: 'active', stripeCustomerId: 'cus_1', updatedAt: null, currentPeriodEnd: null },
+        snapshot: { plan: 'pro', status: 'active', stripeCustomerId: 'cus_1', updatedAt: null, currentPeriodEnd: null, cancelAtPeriodEnd: false, cancelAt: null, pastDueSince: null },
         error: null,
       },
     });
@@ -92,32 +92,62 @@ describe('createProCheckout', () => {
     expect(result.status).toBe(409);
     expect(created).toHaveLength(0);
   });
+
+  const proRow = (overrides: Record<string, unknown>) => ({
+    snapshot: {
+      plan: 'pro' as const,
+      status: 'active' as const,
+      stripeCustomerId: 'cus_1',
+      updatedAt: null,
+      currentPeriodEnd: null,
+      cancelAtPeriodEnd: false,
+      cancelAt: null,
+      pastDueSince: null,
+      ...overrides,
+    },
+    error: null,
+  });
+  const daysFromNow = (days: number) => new Date(Date.now() + days * 24 * 60 * 60 * 1000).toISOString();
 
   it('409 and no Stripe session for a Pro user in past_due inside the grace period', async () => {
-    const updatedAt = new Date(Date.now() - 2 * 24 * 60 * 60 * 1000).toISOString();
-    const { deps, created } = build({
-      snapshot: {
-        snapshot: { plan: 'pro', status: 'past_due', stripeCustomerId: 'cus_1', updatedAt, currentPeriodEnd: null },
-        error: null,
-      },
-    });
+    const { deps, created } = build({ snapshot: proRow({ status: 'past_due', pastDueSince: daysFromNow(-2) }) });
     const result = await createProCheckout({ request: request() }, deps);
     expect(result.status).toBe(409);
-    expect(result.body.error).toContain('Ya tienes el plan Pro');
     expect(created).toHaveLength(0);
   });
 
-  it('allows checkout once the past_due grace has expired', async () => {
-    const updatedAt = new Date(Date.now() - 8 * 24 * 60 * 60 * 1000).toISOString();
+  it('409 and no Stripe session after the grace expired with the invoice unpaid, never claiming a pending payment', async () => {
+    const { deps, created } = build({ snapshot: proRow({ status: 'past_due', pastDueSince: daysFromNow(-8) }) });
+    const result = await createProCheckout({ request: request() }, deps);
+    expect(result.status).toBe(409);
+    expect(result.body.error).not.toContain('pendiente');
+    expect(created).toHaveLength(0);
+  });
+
+  it('409 with the end date while a cancellation is pending, from a page opened earlier', async () => {
+    const end = new Date('2027-02-10T12:00:00.000Z').toISOString();
     const { deps, created } = build({
-      snapshot: {
-        snapshot: { plan: 'pro', status: 'past_due', stripeCustomerId: 'cus_1', updatedAt, currentPeriodEnd: null },
-        error: null,
-      },
+      snapshot: proRow({ cancelAtPeriodEnd: true, currentPeriodEnd: end }),
     });
     const result = await createProCheckout({ request: request() }, deps);
-    expect(result.status).toBe(200);
-    expect(created).toHaveLength(1);
+    expect(result.status).toBe(409);
+    expect(result.body.error).toBe(
+      'Ya tienes Pro hasta el 10 de febrero de 2027. Reactívalo desde la página de tu suscripción.'
+    );
+    expect(result.body.endsAt).toBe(end);
+    expect(created).toHaveLength(0);
+  });
+
+  it('allows checkout once a pending cancellation reached its end or the subscription was canceled', async () => {
+    for (const row of [
+      proRow({ cancelAtPeriodEnd: true, currentPeriodEnd: daysFromNow(-1) }),
+      proRow({ status: 'canceled' }),
+    ]) {
+      const { deps, created } = build({ snapshot: row });
+      const result = await createProCheckout({ request: request() }, deps);
+      expect(result.status).toBe(200);
+      expect(created).toHaveLength(1);
+    }
   });
 
   it('500 when the subscription lookup fails', async () => {

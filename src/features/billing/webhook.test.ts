@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'bun:test';
 import Stripe from 'stripe';
-import type { ApplyCheckoutInput, ApplyCheckoutOutcome } from '@/adapters/billing';
+import type {
+  ApplyCheckoutInput,
+  ApplyCheckoutOutcome,
+  ApplySubscriptionInput,
+  ApplySubscriptionOutcome,
+} from '@/adapters/billing';
 import { handleStripeWebhook, type WebhookDeps } from './webhook';
 
 const SECRET = 'whsec_unit_test_secret';
@@ -43,8 +48,11 @@ function build(options: {
   applyError?: unknown;
   subscriptionStatus?: string;
   retrieveFails?: boolean;
+  subscriptionOutcome?: ApplySubscriptionOutcome | null;
+  subscriptionError?: unknown;
 } = {}) {
   const applied: ApplyCheckoutInput[] = [];
+  const updates: ApplySubscriptionInput[] = [];
   const deps: WebhookDeps = {
     stripe: {
       webhooks: stripe.webhooks,
@@ -66,8 +74,15 @@ function build(options: {
         error: options.applyError ?? null,
       };
     },
+    applySubscription: async (input) => {
+      updates.push(input);
+      return {
+        outcome: options.subscriptionOutcome === undefined ? 'applied' : options.subscriptionOutcome,
+        error: options.subscriptionError ?? null,
+      };
+    },
   };
-  return { deps, applied };
+  return { deps, applied, updates };
 }
 
 describe('handleStripeWebhook signature', () => {
@@ -178,16 +193,182 @@ describe('handleStripeWebhook checkout.session.completed', () => {
 });
 
 describe('handleStripeWebhook other events', () => {
-  it.each([
-    'checkout.session.expired',
-    'invoice.paid',
-    'invoice.payment_failed',
-    'customer.subscription.updated',
-    'customer.subscription.deleted',
-  ])('%s is a safe no-op', async (type) => {
-    const { deps, applied } = build();
-    const result = await handleStripeWebhook({ request: await signedRequest(sessionEvent({}, type)) }, deps);
-    expect(result.status).toBe(200);
-    expect(applied).toHaveLength(0);
+  it.each(['checkout.session.expired', 'invoice.paid', 'invoice.payment_failed'])(
+    '%s is a safe no-op',
+    async (type) => {
+      const { deps, applied, updates } = build();
+      const result = await handleStripeWebhook({ request: await signedRequest(sessionEvent({}, type)) }, deps);
+      expect(result.status).toBe(200);
+      expect(applied).toHaveLength(0);
+      expect(updates).toHaveLength(0);
+    }
+  );
+});
+
+function subscriptionEvent(
+  overrides: Record<string, unknown> = {},
+  meta: { type?: string; created?: number } = {}
+) {
+  const { type = 'customer.subscription.updated', created = 1_800_000_500 } = meta;
+  return {
+    id: 'evt_sub_1',
+    object: 'event',
+    type,
+    created,
+    data: {
+      object: {
+        id: 'sub_1',
+        object: 'subscription',
+        customer: 'cus_1',
+        status: 'active',
+        cancel_at_period_end: false,
+        cancel_at: null,
+        ended_at: null,
+        metadata: { user_id: USER_ID },
+        items: { data: [{ current_period_start: 1_800_000_000, current_period_end: 1_802_592_000 }] },
+        ...overrides,
+      },
+    },
+  };
+}
+
+const iso = (seconds: number) => new Date(seconds * 1000).toISOString();
+
+describe('handleStripeWebhook subscription changes', () => {
+  it('records a cancellation scheduled at period end and keeps the active status', async () => {
+    const { deps, updates } = build();
+    const result = await handleStripeWebhook(
+      { request: await signedRequest(subscriptionEvent({ cancel_at_period_end: true })) },
+      deps
+    );
+    expect(result).toEqual({ status: 200, body: { received: true, outcome: 'applied' } });
+    expect(updates).toEqual([
+      {
+        eventId: 'evt_sub_1',
+        eventType: 'customer.subscription.updated',
+        eventCreated: iso(1_800_000_500),
+        subscriptionId: 'sub_1',
+        customerId: 'cus_1',
+        status: 'active',
+        cancelAtPeriodEnd: true,
+        periodStart: iso(1_800_000_000),
+        periodEnd: iso(1_802_592_000),
+      },
+    ]);
+  });
+
+  it('treats a cancel_at date as a scheduled cancellation', async () => {
+    const { deps, updates } = build();
+    await handleStripeWebhook(
+      { request: await signedRequest(subscriptionEvent({ cancel_at: 1_802_592_000 })) },
+      deps
+    );
+    expect(updates[0]?.cancelAtPeriodEnd).toBe(true);
+  });
+
+  it('reverses the scheduled cancellation when the user reactivates', async () => {
+    const { deps, updates } = build();
+    await handleStripeWebhook({ request: await signedRequest(subscriptionEvent()) }, deps);
+    expect(updates[0]).toMatchObject({ status: 'active', cancelAtPeriodEnd: false });
+  });
+
+  it('maps past_due to past_due and trialing to active', async () => {
+    const pastDue = build();
+    await handleStripeWebhook(
+      { request: await signedRequest(subscriptionEvent({ status: 'past_due' })) },
+      pastDue.deps
+    );
+    expect(pastDue.updates[0]?.status).toBe('past_due');
+
+    const trialing = build();
+    await handleStripeWebhook(
+      { request: await signedRequest(subscriptionEvent({ status: 'trialing' })) },
+      trialing.deps
+    );
+    expect(trialing.updates[0]?.status).toBe('active');
+  });
+
+  it('cancels with access until the end date the subscription ended at', async () => {
+    const { deps, updates } = build();
+    await handleStripeWebhook(
+      {
+        request: await signedRequest(
+          subscriptionEvent({ status: 'canceled', ended_at: 1_802_592_000 }, { type: 'customer.subscription.deleted' })
+        ),
+      },
+      deps
+    );
+    expect(updates[0]).toMatchObject({ status: 'canceled', periodEnd: iso(1_802_592_000) });
+  });
+
+  it('ends access immediately when the subscription is canceled with no ended_at', async () => {
+    const { deps, updates } = build();
+    await handleStripeWebhook(
+      {
+        request: await signedRequest(
+          subscriptionEvent({ status: 'canceled' }, { type: 'customer.subscription.deleted', created: 1_800_000_900 })
+        ),
+      },
+      deps
+    );
+    expect(updates[0]).toMatchObject({ status: 'canceled', periodEnd: iso(1_800_000_900) });
+  });
+
+  it('ends access immediately for an unpaid subscription', async () => {
+    const { deps, updates } = build();
+    await handleStripeWebhook(
+      { request: await signedRequest(subscriptionEvent({ status: 'unpaid' })) },
+      deps
+    );
+    expect(updates[0]).toMatchObject({ status: 'canceled', periodEnd: iso(1_800_000_500) });
+  });
+
+  it('ignores incomplete subscriptions without writing', async () => {
+    const { deps, updates } = build();
+    const result = await handleStripeWebhook(
+      { request: await signedRequest(subscriptionEvent({ status: 'incomplete' })) },
+      deps
+    );
+    expect(result.body.outcome).toBe('ignored');
+    expect(updates).toHaveLength(0);
+  });
+
+  it('answers 200 for a duplicate or stale event so Stripe stops retrying', async () => {
+    for (const outcome of ['duplicate', 'stale'] as const) {
+      const { deps } = build({ subscriptionOutcome: outcome });
+      const result = await handleStripeWebhook({ request: await signedRequest(subscriptionEvent()) }, deps);
+      expect(result).toEqual({ status: 200, body: { received: true, outcome } });
+    }
+  });
+
+  it('answers 500 for one of our subscriptions that is not recorded yet, so Stripe retries', async () => {
+    const { deps } = build({ subscriptionOutcome: 'unknown_subscription' });
+    const result = await handleStripeWebhook({ request: await signedRequest(subscriptionEvent()) }, deps);
+    expect(result.status).toBe(500);
+  });
+
+  it('answers 200 for a subscription that does not belong to SoloQ', async () => {
+    const { deps } = build({ subscriptionOutcome: 'unknown_subscription' });
+    const result = await handleStripeWebhook(
+      { request: await signedRequest(subscriptionEvent({ metadata: {} })) },
+      deps
+    );
+    expect(result).toEqual({ status: 200, body: { received: true, outcome: 'ignored' } });
+  });
+
+  it('answers 500 when the update cannot be persisted', async () => {
+    const { deps } = build({ subscriptionOutcome: null, subscriptionError: new Error('db') });
+    const result = await handleStripeWebhook({ request: await signedRequest(subscriptionEvent()) }, deps);
+    expect(result.status).toBe(500);
+  });
+
+  it('rejects a subscription event with a bad signature without writing', async () => {
+    const { deps, updates } = build();
+    const result = await handleStripeWebhook(
+      { request: await signedRequest(subscriptionEvent(), 'whsec_other') },
+      deps
+    );
+    expect(result.status).toBe(400);
+    expect(updates).toHaveLength(0);
   });
 });

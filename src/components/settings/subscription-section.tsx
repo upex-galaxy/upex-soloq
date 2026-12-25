@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
-import { BellRing, CheckCircle2, Crown, Loader2 } from 'lucide-react';
+import { AlertTriangle, BellRing, CalendarClock, CheckCircle2, CreditCard, Crown, Loader2 } from 'lucide-react';
 
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
@@ -11,10 +11,24 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useSubscription } from '@/hooks/subscription';
-import { PRO_PRICE_INTERVAL_LABEL, PRO_PRICE_LABEL, hasProAccess } from '@/lib/subscription';
+import { PRO_PRICE_INTERVAL_LABEL, PRO_PRICE_LABEL, getSubscriptionView } from '@/lib/subscription';
 
 const ACTIVATION_TIMEOUT_MS = 30_000;
 const SUPPORT_EMAIL = 'hola@soloq.app';
+
+const STATUS_LABELS = {
+  free: 'Gratis',
+  active: 'Activo',
+  ending: 'Se cancelará',
+  past_due_grace: 'Pago pendiente',
+  past_due_expired: 'Pago pendiente',
+  ended: 'Cancelado',
+} as const;
+
+function formatDate(value: string | null): string {
+  if (!value) return '';
+  return new Date(value).toLocaleDateString('es', { day: 'numeric', month: 'long', year: 'numeric' });
+}
 
 interface SubscriptionSectionProps {
   upgradeStatus: string | null;
@@ -23,20 +37,43 @@ interface SubscriptionSectionProps {
 export function SubscriptionSection({ upgradeStatus }: SubscriptionSectionProps) {
   const queryClient = useQueryClient();
   const returnedFromCheckout = upgradeStatus === 'success';
+  const returnedFromPortal = upgradeStatus === 'portal';
   const [timedOut, setTimedOut] = useState(false);
   const [redirecting, setRedirecting] = useState(false);
+  const [openingPortal, setOpeningPortal] = useState(false);
 
   const { data: subscription, isLoading } = useSubscription({
-    poll: returnedFromCheckout && !timedOut,
+    poll: (returnedFromCheckout || returnedFromPortal) && !timedOut,
   });
-  const isPro = hasProAccess(subscription);
+  const view = getSubscriptionView(subscription);
+  const isPro = view.hasAccess;
   const confirming = returnedFromCheckout && !isPro && !isLoading;
+  const pastDue = view.kind === 'past_due_grace' || view.kind === 'past_due_expired';
 
   useEffect(() => {
-    if (!returnedFromCheckout || isPro) return;
+    if (!returnedFromPortal && (!returnedFromCheckout || isPro)) return;
     const timer = setTimeout(() => setTimedOut(true), ACTIVATION_TIMEOUT_MS);
     return () => clearTimeout(timer);
-  }, [returnedFromCheckout, isPro]);
+  }, [returnedFromCheckout, returnedFromPortal, isPro]);
+
+  async function openPortal() {
+    setOpeningPortal(true);
+    try {
+      const response = await fetch('/api/billing/portal', { method: 'POST' });
+      const body = (await response.json()) as { url?: string; error?: string };
+
+      if (!response.ok || !body.url) {
+        toast.error(body.error ?? 'No pudimos abrir el portal de facturación. Intenta de nuevo.');
+        setOpeningPortal(false);
+        return;
+      }
+
+      window.location.assign(body.url);
+    } catch {
+      toast.error('No pudimos abrir el portal de facturación. Intenta de nuevo.');
+      setOpeningPortal(false);
+    }
+  }
 
   async function startCheckout() {
     setRedirecting(true);
@@ -111,6 +148,51 @@ export function SubscriptionSection({ upgradeStatus }: SubscriptionSectionProps)
         </Alert>
       )}
 
+      {pastDue && (
+        <Alert variant="destructive" data-testid="subscription_past_due_alert">
+          <AlertTriangle className="h-4 w-4" />
+          <AlertTitle>Pago fallido: actualiza tu método de pago</AlertTitle>
+          <AlertDescription className="space-y-3">
+            <p>
+              {view.kind === 'past_due_grace'
+                ? `Mantienes el acceso a Pro hasta el ${formatDate(view.graceEndsAt)}. Actualiza tu método de pago para no perderlo.`
+                : 'Tu periodo de gracia terminó y el acceso a Pro está suspendido. Actualiza tu método de pago para recuperarlo.'}
+            </p>
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={openPortal}
+              disabled={openingPortal}
+              data-testid="subscription_update_payment_button"
+            >
+              {openingPortal && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+              Actualizar método de pago
+            </Button>
+          </AlertDescription>
+        </Alert>
+      )}
+
+      {view.kind === 'ending' && (
+        <Alert data-testid="subscription_ending_alert">
+          <CalendarClock className="h-4 w-4" />
+          <AlertTitle>Tu suscripción terminará el {formatDate(view.endsAt)}</AlertTitle>
+          <AlertDescription className="space-y-3">
+            <p>Conservas el acceso a Pro hasta esa fecha.</p>
+            {view.canReactivate && (
+              <Button
+                size="sm"
+                onClick={openPortal}
+                disabled={openingPortal}
+                data-testid="subscription_reactivate_button"
+              >
+                {openingPortal && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                Reactivar suscripción
+              </Button>
+            )}
+          </AlertDescription>
+        </Alert>
+      )}
+
       {returnedFromCheckout && isPro && (
         <Alert data-testid="subscription_success_alert">
           <CheckCircle2 className="h-4 w-4" />
@@ -131,7 +213,7 @@ export function SubscriptionSection({ upgradeStatus }: SubscriptionSectionProps)
               </span>
             </CardTitle>
             <Badge variant={isPro ? 'default' : 'secondary'} data-testid="subscription_plan_badge">
-              {isPro ? 'Activo' : 'Gratis'}
+              {STATUS_LABELS[view.kind]}
             </Badge>
           </div>
           <CardDescription>
@@ -150,6 +232,53 @@ export function SubscriptionSection({ upgradeStatus }: SubscriptionSectionProps)
               </p>
             </div>
           </div>
+
+          {view.kind !== 'free' && view.kind !== 'ended' && (
+            <dl className="grid gap-3 text-sm sm:grid-cols-2" data-testid="subscription_details">
+              <div>
+                <dt className="text-muted-foreground">Plan</dt>
+                <dd className="font-medium" data-testid="subscription_detail_plan">
+                  Pro
+                </dd>
+              </div>
+              <div>
+                <dt className="text-muted-foreground">Estado</dt>
+                <dd className="font-medium" data-testid="subscription_detail_status">
+                  {STATUS_LABELS[view.kind]}
+                </dd>
+              </div>
+              <div>
+                <dt className="text-muted-foreground">
+                  {view.kind === 'ending' ? 'Termina el' : 'Próxima fecha de cobro'}
+                </dt>
+                <dd className="font-medium" data-testid="subscription_detail_date">
+                  {formatDate(view.kind === 'ending' ? view.endsAt : view.nextBillingAt) || '—'}
+                </dd>
+              </div>
+              <div>
+                <dt className="text-muted-foreground">Precio mensual</dt>
+                <dd className="font-medium" data-testid="subscription_detail_price">
+                  {PRO_PRICE_LABEL}
+                </dd>
+              </div>
+            </dl>
+          )}
+
+          {view.canManageBilling && (
+            <Button
+              variant="outline"
+              onClick={openPortal}
+              disabled={openingPortal}
+              data-testid="subscription_manage_button"
+            >
+              {openingPortal ? (
+                <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+              ) : (
+                <CreditCard className="mr-2 h-4 w-4" />
+              )}
+              Administrar facturación
+            </Button>
+          )}
 
           {isPro ? (
             <p className="text-sm font-medium" data-testid="subscription_already_pro">

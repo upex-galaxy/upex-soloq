@@ -85,3 +85,42 @@ export async function applyCheckoutCompleted(
   if (error) return { outcome: null, error };
   return { outcome: data as ApplyCheckoutOutcome, error: null };
 }
+
+export type ApplySubscriptionOutcome =
+  | 'applied'
+  | 'duplicate'
+  | 'stale'
+  | 'ignored'
+  | 'unknown_subscription';
+
+export interface ApplySubscriptionInput {
+  eventId: string;
+  eventType: string;
+  eventCreated: string;
+  subscriptionId: string;
+  customerId: string | null;
+  status: 'active' | 'past_due' | 'canceled';
+  cancelAtPeriodEnd: boolean;
+  periodStart: string | null;
+  periodEnd: string | null;
+}
+
+export async function applySubscriptionUpdate(
+  input: ApplySubscriptionInput
+): Promise<{ outcome: ApplySubscriptionOutcome | null; error: unknown }> {
+  const admin = createAdmin();
+  const { data, error } = await admin.rpc('apply_subscription_update', {
+    p_event_id: input.eventId,
+    p_event_type: input.eventType,
+    p_event_created: input.eventCreated,
+    p_subscription_id: input.subscriptionId,
+    p_customer_id: input.customerId as string,
+    p_status: input.status,
+    p_cancel_at_period_end: input.cancelAtPeriodEnd,
+    p_period_start: input.periodStart as string,
+    p_period_end: input.periodEnd as string,
+  });
+
+  if (error) return { outcome: null, error };
+  return { outcome: data as ApplySubscriptionOutcome, error: null };
+}

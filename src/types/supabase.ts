@@ -539,6 +539,20 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      apply_subscription_update: {
+        Args: {
+          p_cancel_at_period_end: boolean
+          p_customer_id: string
+          p_event_created: string
+          p_event_id: string
+          p_event_type: string
+          p_period_end: string
+          p_period_start: string
+          p_status: string
+          p_subscription_id: string
+        }
+        Returns: string
+      }
       apply_checkout_completed: {
         Args: {
           p_customer_id: string

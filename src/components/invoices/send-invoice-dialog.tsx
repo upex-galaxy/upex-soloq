@@ -15,7 +15,7 @@ import {
 } from '@/components/ui/alert-dialog';
 import { useSendInvoice } from '@/hooks/invoices';
 
-import { sendInvoiceWithFeedback } from './send-invoice-feedback';
+import { sendInvoiceWithFeedback, shouldCloseSendDialog } from './send-invoice-feedback';
 
 interface SendInvoiceDialogProps {
   open: boolean;
@@ -41,8 +41,12 @@ export function SendInvoiceDialog({
     if (sent) onOpenChange(false);
   };
 
+  const handleOpenChange = (nextOpen: boolean) => {
+    if (shouldCloseSendDialog(nextOpen, isPending)) onOpenChange(nextOpen);
+  };
+
   return (
-    <AlertDialog open={open} onOpenChange={onOpenChange}>
+    <AlertDialog open={open} onOpenChange={handleOpenChange}>
       <AlertDialogContent data-testid="send-invoice-dialog">
         <AlertDialogHeader>
           <AlertDialogTitle>Enviar Factura</AlertDialogTitle>

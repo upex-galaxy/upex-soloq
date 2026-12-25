@@ -17,3 +17,7 @@ export async function sendInvoiceWithFeedback(
   feedback.success('Factura enviada correctamente');
   return true;
 }
+
+export function shouldCloseSendDialog(nextOpen: boolean, isPending: boolean): boolean {
+  return nextOpen || !isPending;
+}

@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 
-import { sendInvoiceWithFeedback } from './send-invoice-feedback';
+import { sendInvoiceWithFeedback, shouldCloseSendDialog } from './send-invoice-feedback';
 
 function makeFeedback() {
   const calls: string[] = [];
@@ -41,5 +41,20 @@ describe('sendInvoiceWithFeedback', () => {
     const { calls, feedback } = makeFeedback();
     await sendInvoiceWithFeedback(() => Promise.reject({}), feedback);
     expect(calls).toEqual(['error:Error al enviar la factura']);
+  });
+});
+
+describe('shouldCloseSendDialog', () => {
+  test('blocks dismissal while the send is pending', () => {
+    expect(shouldCloseSendDialog(false, true)).toBe(false);
+  });
+
+  test('allows dismissal when idle', () => {
+    expect(shouldCloseSendDialog(false, false)).toBe(true);
+  });
+
+  test('always allows opening', () => {
+    expect(shouldCloseSendDialog(true, true)).toBe(true);
+    expect(shouldCloseSendDialog(true, false)).toBe(true);
   });
 });

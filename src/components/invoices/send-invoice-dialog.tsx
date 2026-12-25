@@ -32,18 +32,16 @@ export function SendInvoiceDialog({
   clientName,
   clientEmail,
 }: SendInvoiceDialogProps) {
-  const { mutate: sendInvoice, isPending } = useSendInvoice();
+  const { mutateAsync: sendInvoice, isPending } = useSendInvoice();
 
-  const handleSend = () => {
-    sendInvoice(invoiceId, {
-      onSuccess: () => {
-        toast.success('Factura enviada correctamente');
-        onOpenChange(false);
-      },
-      onError: (error) => {
-        toast.error(error.message || 'Error al enviar la factura');
-      },
-    });
+  // Awaited because confirming closes the dialog, and callbacks passed to `mutate` never run once it unmounts.
+  const handleSend = async () => {
+    try {
+      await sendInvoice(invoiceId);
+      toast.success('Factura enviada correctamente');
+    } catch (error) {
+      toast.error((error as { message?: string }).message || 'Error al enviar la factura');
+    }
   };
 
   return (

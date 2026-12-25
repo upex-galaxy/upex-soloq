@@ -2,7 +2,13 @@ import type Stripe from 'stripe';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { Database } from '@/types/supabase';
 import { createServerFromRequest } from '@/platform/supabase/server';
-import { createStripeClient, findSubscriptionSnapshot, type SubscriptionSnapshot } from '@/adapters/billing';
+import {
+  createStripeClient,
+  findSubscriptionSnapshot,
+  snapshotToAccess,
+  type SubscriptionSnapshot,
+} from '@/adapters/billing';
+import { getSubscriptionView } from '@/lib/subscription';
 import type { BillingFeatureResult } from './checkout';
 
 export interface PortalResponse {
@@ -19,7 +25,7 @@ export interface PortalDeps {
   stripe: Pick<Stripe, 'billingPortal'>;
 }
 
-const PORTAL_ERROR = 'No pudimos abrir el portal de facturacion. Intenta de nuevo.';
+const PORTAL_ERROR = 'No pudimos abrir el portal de facturación. Inténtalo de nuevo en un momento.';
 
 export async function createBillingPortal(
   input: { request: Request },
@@ -45,8 +51,13 @@ export async function createBillingPortal(
       return { status: 500, body: { error: PORTAL_ERROR } };
     }
 
-    if (!snapshot || snapshot.plan !== 'pro' || !snapshot.stripeCustomerId) {
-      return { status: 403, body: { error: 'No tienes una suscripcion para administrar.' } };
+    if (!snapshot || !getSubscriptionView(snapshotToAccess(snapshot)).canManageBilling) {
+      return { status: 403, body: { error: 'No tienes una suscripción para administrar.' } };
+    }
+
+    if (!snapshot.stripeCustomerId) {
+      console.error(`Pro user ${user.id} has no Stripe customer for the billing portal`);
+      return { status: 500, body: { error: PORTAL_ERROR } };
     }
 
     const stripe = deps?.stripe ?? createStripeClient();

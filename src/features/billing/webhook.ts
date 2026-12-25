@@ -105,53 +105,66 @@ async function handleCheckoutCompleted(
   return { status: 200, body: { received: true, outcome: result.outcome } };
 }
 
-type SubscriptionChangeEvent = Stripe.CustomerSubscriptionUpdatedEvent | Stripe.CustomerSubscriptionDeletedEvent;
+type SubscriptionEvent =
+  | Stripe.CustomerSubscriptionUpdatedEvent
+  | Stripe.CustomerSubscriptionDeletedEvent
+  | Stripe.InvoicePaymentFailedEvent
+  | Stripe.InvoicePaidEvent;
 
-type MappedState = Pick<ApplySubscriptionInput, 'status' | 'periodStart' | 'periodEnd'> | null;
+type MappedStatus = ApplySubscriptionInput['status'];
 
-function mapSubscriptionState(event: SubscriptionChangeEvent): MappedState {
-  const subscription = event.data.object;
-  const item = subscription.items.data[0];
-  const periodStart = item ? toIso(item.current_period_start) : null;
-  const periodEnd = item ? toIso(item.current_period_end) : null;
-  const closedAt = toIso(subscription.ended_at ?? event.created);
-
-  if (event.type === 'customer.subscription.deleted' || subscription.status === 'canceled') {
-    return { status: 'canceled', periodStart, periodEnd: closedAt };
-  }
-
-  switch (subscription.status) {
+function mapStatus(status: Stripe.Subscription.Status): MappedStatus {
+  switch (status) {
     case 'active':
     case 'trialing':
-      return { status: 'active', periodStart, periodEnd };
+      return 'active';
     case 'past_due':
-      return { status: 'past_due', periodStart, periodEnd };
-    case 'unpaid':
-      return { status: 'canceled', periodStart, periodEnd: toIso(event.created) };
+      return 'past_due';
+    case 'incomplete':
+      return 'incomplete';
     default:
-      return null;
+      return 'canceled';
   }
 }
 
-async function handleSubscriptionChange(
-  event: SubscriptionChangeEvent,
+function subscriptionIdOf(event: SubscriptionEvent): string | null {
+  if (event.type === 'customer.subscription.updated' || event.type === 'customer.subscription.deleted') {
+    return event.data.object.id;
+  }
+  return idOf(event.data.object.parent?.subscription_details?.subscription);
+}
+
+async function handleSubscriptionEvent(
+  event: SubscriptionEvent,
   deps: WebhookDeps
 ): Promise<BillingFeatureResult<WebhookResponse>> {
-  const subscription = event.data.object;
-  const state = mapSubscriptionState(event);
+  const ignored = { status: 200, body: { received: true, outcome: 'ignored' } };
+  const subscriptionId = subscriptionIdOf(event);
+  const eventCustomerId = event.type.startsWith('invoice.')
+    ? idOf((event.data.object as Stripe.Invoice).customer)
+    : idOf((event.data.object as Stripe.Subscription).customer);
+  if (!subscriptionId) return ignored;
 
-  if (!state) {
-    return { status: 200, body: { received: true, outcome: 'ignored' } };
-  }
+  const current = await deps.stripe.subscriptions.retrieve(subscriptionId);
+  const customerId = idOf(current.customer);
+  if (!customerId || (eventCustomerId && eventCustomerId !== customerId)) return ignored;
 
+  const status = mapStatus(current.status);
+  if (event.type === 'invoice.paid' && status !== 'active') return ignored;
+  if (event.type === 'invoice.payment_failed' && status === 'active') return ignored;
+
+  const item = current.items.data[0];
   const result = await deps.applySubscription({
     eventId: event.id,
     eventType: event.type,
     eventCreated: toIso(event.created),
-    subscriptionId: subscription.id,
-    customerId: idOf(subscription.customer),
-    cancelAtPeriodEnd: subscription.cancel_at_period_end || subscription.cancel_at !== null,
-    ...state,
+    subscriptionId: current.id,
+    customerId,
+    status,
+    cancelAtPeriodEnd: current.cancel_at_period_end,
+    cancelAt: current.cancel_at ? toIso(current.cancel_at) : null,
+    periodStart: item ? toIso(item.current_period_start) : null,
+    periodEnd: item ? toIso(item.current_period_end) : null,
   });
 
   if (result.error || !result.outcome) {
@@ -160,12 +173,12 @@ async function handleSubscriptionChange(
   }
 
   if (result.outcome === 'unknown_subscription') {
-    const ownerId = subscription.metadata?.user_id;
+    const ownerId = current.metadata?.user_id;
     if (ownerId && UUID_PATTERN.test(ownerId)) {
       console.error(`Stripe event ${event.id} arrived before its checkout was applied, retrying`);
       return { status: 500, body: { error: 'Suscripcion aun no registrada' } };
     }
-    return { status: 200, body: { received: true, outcome: 'ignored' } };
+    return ignored;
   }
 
   return { status: 200, body: { received: true, outcome: result.outcome } };
@@ -201,8 +214,13 @@ export async function handleStripeWebhook(
     if (event.type === 'checkout.session.completed') {
       return await handleCheckoutCompleted(event, resolved);
     }
-    if (event.type === 'customer.subscription.updated' || event.type === 'customer.subscription.deleted') {
-      return await handleSubscriptionChange(event, resolved);
+    if (
+      event.type === 'customer.subscription.updated' ||
+      event.type === 'customer.subscription.deleted' ||
+      event.type === 'invoice.payment_failed' ||
+      event.type === 'invoice.paid'
+    ) {
+      return await handleSubscriptionEvent(event, resolved);
     }
     return { status: 200, body: { received: true, outcome: 'ignored' } };
   } catch (error) {

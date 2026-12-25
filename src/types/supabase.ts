@@ -494,11 +494,13 @@ export type Database = {
       }
       subscription: {
         Row: {
+          cancel_at: string | null
           cancel_at_period_end: boolean | null
           created_at: string | null
           current_period_end: string | null
           current_period_start: string | null
           id: string
+          past_due_since: string | null
           plan: Database["public"]["Enums"]["subscription_plan"] | null
           status: Database["public"]["Enums"]["subscription_status"] | null
           stripe_customer_id: string | null
@@ -507,11 +509,13 @@ export type Database = {
           user_id: string
         }
         Insert: {
+          cancel_at?: string | null
           cancel_at_period_end?: boolean | null
           created_at?: string | null
           current_period_end?: string | null
           current_period_start?: string | null
           id?: string
+          past_due_since?: string | null
           plan?: Database["public"]["Enums"]["subscription_plan"] | null
           status?: Database["public"]["Enums"]["subscription_status"] | null
           stripe_customer_id?: string | null
@@ -520,11 +524,13 @@ export type Database = {
           user_id: string
         }
         Update: {
+          cancel_at?: string | null
           cancel_at_period_end?: boolean | null
           created_at?: string | null
           current_period_end?: string | null
           current_period_start?: string | null
           id?: string
+          past_due_since?: string | null
           plan?: Database["public"]["Enums"]["subscription_plan"] | null
           status?: Database["public"]["Enums"]["subscription_status"] | null
           stripe_customer_id?: string | null
@@ -541,6 +547,7 @@ export type Database = {
     Functions: {
       apply_subscription_update: {
         Args: {
+          p_cancel_at: string
           p_cancel_at_period_end: boolean
           p_customer_id: string
           p_event_created: string

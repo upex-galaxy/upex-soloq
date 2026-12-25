@@ -6,16 +6,17 @@ export const PAST_DUE_GRACE_DAYS = 7;
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
-type SubscriptionAccess = Pick<Subscription, 'plan' | 'status' | 'updated_at' | 'current_period_end'>;
-type SubscriptionDetails = SubscriptionAccess & Pick<Subscription, 'cancel_at_period_end'>;
+export type SubscriptionAccess = Pick<
+  Subscription,
+  'plan' | 'status' | 'updated_at' | 'current_period_end' | 'cancel_at_period_end' | 'cancel_at' | 'past_due_since'
+>;
 
 export type SubscriptionViewKind =
   | 'free'
   | 'active'
   | 'ending'
   | 'past_due_grace'
-  | 'past_due_expired'
-  | 'ended';
+  | 'past_due_expired';
 
 export interface SubscriptionView {
   kind: SubscriptionViewKind;
@@ -25,6 +26,30 @@ export interface SubscriptionView {
   graceEndsAt: string | null;
   canReactivate: boolean;
   canManageBilling: boolean;
+  canUpgrade: boolean;
+}
+
+function parseTime(value: string | null | undefined): number | null {
+  if (!value) return null;
+  const time = Date.parse(value);
+  return Number.isNaN(time) ? null : time;
+}
+
+function cancelPending(subscription: SubscriptionAccess): boolean {
+  return Boolean(subscription.cancel_at_period_end) || Boolean(subscription.cancel_at);
+}
+
+function accessEnd(subscription: SubscriptionAccess): string | null {
+  return subscription.cancel_at ?? subscription.current_period_end ?? null;
+}
+
+function graceStart(subscription: SubscriptionAccess): number | null {
+  return parseTime(subscription.past_due_since) ?? parseTime(subscription.updated_at);
+}
+
+function graceEndTime(subscription: SubscriptionAccess): number | null {
+  const start = graceStart(subscription);
+  return start === null ? null : start + PAST_DUE_GRACE_DAYS * DAY_MS;
 }
 
 export function hasProAccess(
@@ -33,31 +58,22 @@ export function hasProAccess(
 ): boolean {
   if (subscription?.plan !== 'pro') return false;
 
-  if (subscription.status === 'active') return true;
-
-  if (subscription.status === 'past_due') {
-    if (!subscription.updated_at) return false;
-    const graceStart = Date.parse(subscription.updated_at);
-    return !Number.isNaN(graceStart) && now.getTime() < graceStart + PAST_DUE_GRACE_DAYS * DAY_MS;
+  if (subscription.status === 'active') {
+    if (!cancelPending(subscription)) return true;
+    const end = parseTime(accessEnd(subscription));
+    return end !== null && now.getTime() < end;
   }
 
-  if (subscription.status === 'canceled') {
-    if (!subscription.current_period_end) return false;
-    const periodEnd = Date.parse(subscription.current_period_end);
-    return !Number.isNaN(periodEnd) && now.getTime() < periodEnd;
+  if (subscription.status === 'past_due') {
+    const end = graceEndTime(subscription);
+    return end !== null && now.getTime() < end;
   }
 
   return false;
 }
 
-function graceEnd(updatedAt: string | null): string | null {
-  if (!updatedAt) return null;
-  const start = Date.parse(updatedAt);
-  return Number.isNaN(start) ? null : new Date(start + PAST_DUE_GRACE_DAYS * DAY_MS).toISOString();
-}
-
 export function getSubscriptionView(
-  subscription: SubscriptionDetails | null | undefined,
+  subscription: SubscriptionAccess | null | undefined,
   now: Date = new Date()
 ): SubscriptionView {
   const base: SubscriptionView = {
@@ -68,6 +84,7 @@ export function getSubscriptionView(
     graceEndsAt: null,
     canReactivate: false,
     canManageBilling: false,
+    canUpgrade: true,
   };
 
   if (subscription?.plan !== 'pro') return base;
@@ -76,39 +93,56 @@ export function getSubscriptionView(
   const periodEnd = subscription.current_period_end;
 
   if (subscription.status === 'past_due') {
+    const graceEnd = graceEndTime(subscription);
     return {
       ...base,
       kind: hasAccess ? 'past_due_grace' : 'past_due_expired',
       hasAccess,
-      graceEndsAt: graceEnd(subscription.updated_at),
+      graceEndsAt: graceEnd === null ? null : new Date(graceEnd).toISOString(),
       nextBillingAt: periodEnd,
       canManageBilling: true,
-    };
-  }
-
-  if (subscription.status === 'canceled') {
-    return {
-      ...base,
-      kind: hasAccess ? 'ending' : 'ended',
-      hasAccess,
-      endsAt: hasAccess ? periodEnd : null,
-      canManageBilling: true,
+      canUpgrade: false,
     };
   }
 
   if (subscription.status === 'active') {
-    if (subscription.cancel_at_period_end) {
+    if (cancelPending(subscription)) {
+      if (!hasAccess) return base;
       return {
         ...base,
         kind: 'ending',
         hasAccess,
-        endsAt: periodEnd,
+        endsAt: accessEnd(subscription),
         canReactivate: true,
         canManageBilling: true,
+        canUpgrade: false,
       };
     }
-    return { ...base, kind: 'active', hasAccess, nextBillingAt: periodEnd, canManageBilling: true };
+    return {
+      ...base,
+      kind: 'active',
+      hasAccess,
+      nextBillingAt: periodEnd,
+      canManageBilling: true,
+      canUpgrade: false,
+    };
   }
 
   return base;
+}
+
+export type CheckoutBlock =
+  | { reason: 'ending'; endsAt: string }
+  | { reason: 'active' }
+  | { reason: 'past_due' };
+
+export function getCheckoutBlock(
+  subscription: SubscriptionAccess | null | undefined,
+  now: Date = new Date()
+): CheckoutBlock | null {
+  const view = getSubscriptionView(subscription, now);
+  if (view.canUpgrade) return null;
+  if (view.kind === 'ending' && view.endsAt) return { reason: 'ending', endsAt: view.endsAt };
+  if (view.kind === 'active') return { reason: 'active' };
+  return { reason: 'past_due' };
 }

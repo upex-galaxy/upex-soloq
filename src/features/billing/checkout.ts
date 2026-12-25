@@ -6,13 +6,39 @@ import {
   createStripeClient,
   findSubscriptionSnapshot,
   readStripeEnv,
+  snapshotToAccess,
   type SubscriptionSnapshot,
 } from '@/adapters/billing';
-import { hasProAccess } from '@/lib/subscription';
+import { getCheckoutBlock } from '@/lib/subscription';
 
 export interface CheckoutResponse {
   url?: string;
   error?: string;
+  endsAt?: string;
+}
+
+function formatEndDate(value: string): string {
+  return new Date(value).toLocaleDateString('es', {
+    day: 'numeric',
+    month: 'long',
+    year: 'numeric',
+    timeZone: 'UTC',
+  });
+}
+
+function blockedResponse(block: NonNullable<ReturnType<typeof getCheckoutBlock>>): CheckoutResponse {
+  if (block.reason === 'ending') {
+    return {
+      error: `Ya tienes Pro hasta el ${formatEndDate(block.endsAt)}. Reactívalo desde la página de tu suscripción.`,
+      endsAt: block.endsAt,
+    };
+  }
+  if (block.reason === 'past_due') {
+    return {
+      error: 'Ya tienes una suscripción Pro. Actualiza tu método de pago desde la página de tu suscripción.',
+    };
+  }
+  return { error: 'Ya tienes el plan Pro.' };
 }
 
 export interface BillingFeatureResult<T> {
@@ -66,19 +92,9 @@ export async function createProCheckout(
       return { status: 500, body: { error: 'No pudimos iniciar el pago. Intenta de nuevo.' } };
     }
 
-    if (
-      snapshot &&
-      hasProAccess({
-        plan: snapshot.plan,
-        status: snapshot.status,
-        updated_at: snapshot.updatedAt,
-        current_period_end: snapshot.currentPeriodEnd,
-      })
-    ) {
-      return {
-        status: 409,
-        body: { error: 'Ya tienes el plan Pro. Si tu pago esta pendiente, actualiza tu metodo de pago en lugar de iniciar otro cobro.' },
-      };
+    const block = snapshot ? getCheckoutBlock(snapshotToAccess(snapshot)) : null;
+    if (block) {
+      return { status: 409, body: blockedResponse(block) };
     }
 
     const origin = new URL(input.request.url).origin;

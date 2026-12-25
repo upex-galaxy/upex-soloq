@@ -52,3 +52,10 @@ Format: `## AAAA-MM-DD · <title>` then what happened, the evidence, and what to
 - Still needs the owner's own answer on an Aurora item: any PR to `main`, database migrations, and secrets or credentials changes. A migration PR keeps the ask even though its file merges to `staging`.
 - Before this order the cloud-PR flow ended in an Aurora admin-merge ask; now it ends in `gh pr merge` by the conductor after the four checks are green, then the usual verify, Jira and tester steps.
 - Owner approvals can sit on an item already in `Done`: at Phase 0 read the `Owner:` events of recent Aurora items, not only the open ones (SQ-361 waited overnight unread).
+
+## 2026-12-24 · Stock stories and acli traps
+
+- `autonomous_delivery.enabled` is false, so `/autonomous-delivery discovery` exits in Phase 0: create stock stories with `/product-management` directly, at most `discovery_definitions` per block.
+- After `acli jira workitem create` the JQL search can lag: wait a few seconds and read the new key back by summary before linking.
+- `acli jira workitem link create --out A --in B --type Dependencies` makes B "depends on" A: read the link back.
+- Ready For QA clones whose welcome comment addresses a student and whose feature is not in the code look like practice copies (inferred, not confirmed by the owners): do not build them as "advanced status with no code".

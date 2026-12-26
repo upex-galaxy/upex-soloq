@@ -1,3 +1,4 @@
+ok fetched
 # The Jungla's learnings (live skill)
 
 One dated entry per learning, newest at the end: what turned out false, the trap that cost time, the question you could not route. Confirmed twice -> move it into the file it belongs to and mark it `promoted`. Never rewrite an owner decision here; propose it via `bot:Aurora`.
@@ -59,3 +60,11 @@ Format: `## AAAA-MM-DD · <title>` then what happened, the evidence, and what to
 - After `acli jira workitem create` the JQL search can lag: wait a few seconds and read the new key back by summary before linking.
 - `acli jira workitem link create --out A --in B --type Dependencies` makes B "depends on" A: read the link back.
 - Ready For QA clones whose welcome comment addresses a student and whose feature is not in the code look like practice copies (inferred, not confirmed by the owners): do not build them as "advanced status with no code".
+
+## 2026-12-25 · Cloud workers and the ticket text
+
+- A cloud worker cannot reach Jira and the repo's cached ticket can be months old: SQ-66 was first built from 7 AC instead of 14. Inline the current AC, scope and answered questions in every story brief, and check the PR body says which ticket text it used.
+- Cloud commits can carry a `Claude-Session:` trailer, which rule 3 forbids. Say so in every brief.
+- The repository only allows merge commits, although `project.yaml` says `feature_merge: squash`: use `gh pr merge --merge`.
+- QA practice access is off on preview and staging, so a UI fix cannot be checked before merge without test credentials. Say it on the ticket.
+- When an owner question to `bot:Aurora` returns "ended its turn without answering", check `orca bot item list` first: the item may already be open.

@@ -72,3 +72,7 @@ Format: `## AAAA-MM-DD · <title>` then what happened, the evidence, and what to
 ## 2026-12-26 · G4 shift-left cannot run as written from this repo
 
 - G4 names the QA boilerplate's `/shift-left-testing`, whose preflight needs `business-e2e-context`; SoloQ has only the data, feature and api maps. It also never fires from `Backlog`, while `JUNGLA_SHIFTLEFT_JQL` includes it. Decide the procedure with the owners before the next sweep.
+
+## 2026-12-27 · G4 is switched off in SoloQ (owner, item 697)
+
+- The owner chose to keep the untaken stories in `Backlog` as student stock. No G4 sweep, proactive or otherwise.

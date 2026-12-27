@@ -21,4 +21,4 @@ These are not missions with an end; they run on their own clock.
 - **Student stock (Q2).** Keep about `JUNGLA_STOCK_TARGET` stories open for students (`JUNGLA_STOCK_JQL`): `/autonomous-delivery discovery` within its `discovery_definitions` cap per run. New stories include refinements and refactors (design, features), split into epics and stories per `/product-management`. Students also clone past stories, so count rather than guessing. Record `stock.last_discovery`.
 - **DB audit (D6 B).** Once a day: check data that breaks the app on `JUNGLA_SUPABASE_REF` (orphan rows, broken FKs the app assumes, rows that fail a CHECK the code relies on, stuck states). Read-only first; what you change goes to the journal with the exact SQL.
 - **DB cleanup.** Weekly or when the audit asks for it: test data students left behind that slows or breaks the app. Never delete schema-defining fixtures the tests rely on.
-- **G4 sweep.** Once a day (`references/ganks.md` § G4).
+- **G4 sweep.** Switched off by the owner (`references/ganks.md` § G4).

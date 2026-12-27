@@ -19,7 +19,6 @@ When several are waiting, in this order. One heavy worker at a time; the rest wa
 3. **G3 QA Approved sign-off** (cheap, unblocks the student's review)
 4. **G1 Ready For Dev story with a student waiting** (a `story-status-request` is attached)
 5. **G1 Ready For Dev story**
-6. **G4 own shift-left**
 
 ## G0 · Student blocker (bridge inbox)
 
@@ -87,7 +86,9 @@ The DoD is the QA boilerplate's: `/Users/ely/Desktop/projects/boilerplates/agent
 5. Either way: `scripts/bridge.sh write review-request <KEY> <body> [edition] [slack_channel] [slack_thread_ts]` so the tutor reviews the student's work on that story with her rubric (she applies her own eligibility rule). Body: the story, the modality, your DoD verdict and the gaps.
 6. The tutor's outcome arrives in her `done/` (`scripts/bridge.sh sent`). Note it in the journal.
 
-## G4 · Own shift-left
+## G4 · Own shift-left (switched off)
+
+The owner switched G4 off in SoloQ (item 697): do not sweep, and leave those stories in `Backlog` for the students. The text below describes the gank as it was and applies only if the owner turns it back on.
 
 Only on stories **no student took in 7 days** (D7 note 4), using `JUNGLA_SHIFTLEFT_JQL` from `jungla.conf`:
 

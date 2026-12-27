@@ -68,3 +68,7 @@ Format: `## AAAA-MM-DD · <title>` then what happened, the evidence, and what to
 - The repository only allows merge commits, although `project.yaml` says `feature_merge: squash`: use `gh pr merge --merge`.
 - QA practice access is off on preview and staging, so a UI fix cannot be checked before merge without test credentials. Say it on the ticket.
 - When an owner question to `bot:Aurora` returns "ended its turn without answering", check `orca bot item list` first: the item may already be open.
+
+## 2026-12-26 · G4 shift-left cannot run as written from this repo
+
+- G4 names the QA boilerplate's `/shift-left-testing`, whose preflight needs `business-e2e-context`; SoloQ has only the data, feature and api maps. It also never fires from `Backlog`, while `JUNGLA_SHIFTLEFT_JQL` includes it. Decide the procedure with the owners before the next sweep.

@@ -436,6 +436,24 @@ registry.registerPath({
     params: z.object({
       id: z.string().uuid().openapi({ description: 'Invoice UUID' }),
     }),
+    body: {
+      required: false,
+      content: {
+        'application/json': {
+          schema: z.object({
+            today: z
+              .string()
+              .regex(/^\d{4}-\d{2}-\d{2}$/)
+              .optional()
+              .openapi({
+                description:
+                  "Caller's calendar date (YYYY-MM-DD). The invoice returns to overdue only when due_date is before it. Falls back to the server's UTC date when missing, invalid or more than one day from it.",
+                example: '2027-01-15',
+              }),
+          }),
+        },
+      },
+    },
   },
   responses: {
     200: {

@@ -5,6 +5,8 @@ import {
   getEffectiveStatus,
   isInvoiceOverdue,
   isIsoDate,
+  resolveClientToday,
+  revertedInvoiceStatus,
   utcCalendarDate,
 } from './overdue';
 
@@ -87,5 +89,59 @@ describe('day boundary', () => {
   it('defaults the API day to UTC', () => {
     expect(utcCalendarDate(new Date('2027-01-15T23:30:00Z'))).toBe('2027-01-15');
     expect(utcCalendarDate(new Date('2027-01-16T00:30:00Z'))).toBe('2027-01-16');
+  });
+});
+
+describe('resolveClientToday', () => {
+  const now = new Date('2027-01-15T02:00:00Z');
+
+  it('uses the client date when it is within one day of the UTC date', () => {
+    expect(resolveClientToday('2027-01-14', now)).toBe('2027-01-14');
+    expect(resolveClientToday('2027-01-15', now)).toBe('2027-01-15');
+    expect(resolveClientToday('2027-01-16', now)).toBe('2027-01-16');
+  });
+
+  it('falls back to the UTC date when missing, invalid or too far away', () => {
+    expect(resolveClientToday(undefined, now)).toBe('2027-01-15');
+    expect(resolveClientToday(null, now)).toBe('2027-01-15');
+    expect(resolveClientToday(20270114, now)).toBe('2027-01-15');
+    expect(resolveClientToday('2027-02-30', now)).toBe('2027-01-15');
+    expect(resolveClientToday('15/01/2027', now)).toBe('2027-01-15');
+    expect(resolveClientToday('2027-01-13', now)).toBe('2027-01-15');
+    expect(resolveClientToday('2027-01-17', now)).toBe('2027-01-15');
+  });
+});
+
+describe('revertedInvoiceStatus', () => {
+  it('returns sent when due today', () => {
+    expect(revertedInvoiceStatus('2027-01-15', '2027-01-15')).toBe('sent');
+  });
+
+  it('returns overdue when due yesterday', () => {
+    expect(revertedInvoiceStatus('2027-01-14', '2027-01-15')).toBe('overdue');
+  });
+
+  it('returns sent when there is no due date or it is in the future', () => {
+    expect(revertedInvoiceStatus(null, '2027-01-15')).toBe('sent');
+    expect(revertedInvoiceStatus('2027-01-16', '2027-01-15')).toBe('sent');
+  });
+
+  it('west of UTC on the evening of the due date stays sent', () => {
+    const serverNow = new Date('2027-01-16T02:00:00Z');
+    const today = resolveClientToday('2027-01-15', serverNow);
+    expect(revertedInvoiceStatus('2027-01-15', today)).toBe('sent');
+    expect(revertedInvoiceStatus('2027-01-15', resolveClientToday('2027-01-16', serverNow))).toBe('overdue');
+  });
+
+  it('east of UTC after the due date ended locally is overdue', () => {
+    const serverNow = new Date('2027-01-15T20:00:00Z');
+    const today = resolveClientToday('2027-01-16', serverNow);
+    expect(revertedInvoiceStatus('2027-01-15', today)).toBe('overdue');
+  });
+
+  it('invalid client input uses the UTC date', () => {
+    const serverNow = new Date('2027-01-16T02:00:00Z');
+    const today = resolveClientToday('garbage', serverNow);
+    expect(revertedInvoiceStatus('2027-01-15', today)).toBe('overdue');
   });
 });

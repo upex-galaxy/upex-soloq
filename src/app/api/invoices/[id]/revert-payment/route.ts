@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { createServerFromRequest } from '@/lib/supabase/server';
+import { resolveClientToday, revertedInvoiceStatus } from '@/lib/utils/overdue';
 
 interface RouteContext {
   params: Promise<{ id: string }>;
@@ -9,7 +10,8 @@ interface RouteContext {
  * POST /api/invoices/[id]/revert-payment - Revert a paid invoice back to sent/overdue
  *
  * Soft deletes the payment record and reverts invoice status.
- * If due_date < today, status becomes 'overdue'; otherwise 'sent'.
+ * If due_date < the client's calendar day (body `today`, UTC fallback), status
+ * becomes 'overdue'; otherwise 'sent'.
  * Only paid invoices can be reverted.
  */
 export async function POST(request: Request, context: RouteContext) {
@@ -69,16 +71,9 @@ export async function POST(request: Request, context: RouteContext) {
     }
 
     // Determine new status: sent or overdue based on due_date
-    let newStatus: 'sent' | 'overdue' = 'sent';
-    if (invoice.due_date) {
-      const today = new Date();
-      today.setHours(0, 0, 0, 0);
-      const dueDate = new Date(invoice.due_date);
-      dueDate.setHours(0, 0, 0, 0);
-      if (dueDate < today) {
-        newStatus = 'overdue';
-      }
-    }
+    const body = await request.json().catch(() => null);
+    const today = resolveClientToday(body?.today);
+    const newStatus = revertedInvoiceStatus(invoice.due_date, today);
 
     // Update invoice status and clear paid_at (SQ-174)
     const now = new Date().toISOString();

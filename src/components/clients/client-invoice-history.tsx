@@ -141,7 +141,7 @@ function InvoiceTable({ invoices, today, isLoading }: InvoiceTableProps) {
       <Table data-testid="invoice-history-table">
         <TableHeader>
           <TableRow>
-            <TableHead>N\u00famero</TableHead>
+            <TableHead>Número</TableHead>
             <TableHead>Fecha</TableHead>
             <TableHead className="text-right">Monto</TableHead>
             <TableHead>Estado</TableHead>

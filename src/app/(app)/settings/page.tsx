@@ -1,8 +1,8 @@
 'use client';
 
-import { Suspense } from 'react';
+import { Suspense, useEffect, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
-import { Building2, CreditCard, Crown, Mail, Settings } from 'lucide-react';
+import { BellRing, Building2, CreditCard, Crown, Mail, Settings } from 'lucide-react';
 
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Card, CardContent, CardHeader } from '@/components/ui/card';
@@ -14,7 +14,10 @@ import { ContactInfoForm } from '@/components/settings/contact-info-form';
 import { TaxIdForm } from '@/components/settings/tax-id-form';
 import { PaymentMethodsSection } from '@/components/settings/payment-methods-section';
 import { SubscriptionSection } from '@/components/settings/subscription-section';
+import { ReminderSettingsSection } from '@/components/settings/reminder-settings-section';
 import { useAuth } from '@/contexts/auth-context';
+
+const TAB_VALUES = ['profile', 'contact', 'tax', 'payment', 'reminders', 'subscription'];
 
 export default function SettingsPage() {
   return (
@@ -27,7 +30,15 @@ export default function SettingsPage() {
 function SettingsContent() {
   const { user } = useAuth();
   const { data: profile, isLoading } = useBusinessProfile();
-  const upgradeStatus = useSearchParams().get('upgrade');
+  const searchParams = useSearchParams();
+  const upgradeStatus = searchParams.get('upgrade');
+  const tabParam = searchParams.get('tab');
+  const requestedTab = tabParam && TAB_VALUES.includes(tabParam) ? tabParam : null;
+  const [tab, setTab] = useState(requestedTab ?? (upgradeStatus ? 'subscription' : 'profile'));
+
+  useEffect(() => {
+    if (requestedTab) setTab(requestedTab);
+  }, [requestedTab]);
 
   return (
     <div className="space-y-8" data-testid="settingsPage">
@@ -36,7 +47,7 @@ function SettingsContent() {
         <p className="text-muted-foreground">Personaliza tu perfil de negocio y preferencias.</p>
       </div>
 
-      <Tabs defaultValue={upgradeStatus ? 'subscription' : 'profile'} data-testid="settings_tabs">
+      <Tabs value={tab} onValueChange={setTab} data-testid="settings_tabs">
         <TabsList className="w-full lg:w-fit">
           <TabsTrigger value="profile" data-testid="tab_profile">
             <Building2 className="mr-2 h-4 w-4 hidden lg:block" />
@@ -55,6 +66,11 @@ function SettingsContent() {
             <CreditCard className="mr-2 h-4 w-4 hidden lg:block" />
             <span className="lg:hidden">Pagos</span>
             <span className="hidden lg:inline">Métodos de Pago</span>
+          </TabsTrigger>
+          <TabsTrigger value="reminders" data-testid="tab_reminders">
+            <BellRing className="mr-2 h-4 w-4 hidden lg:block" />
+            <span className="lg:hidden">Recordatorios</span>
+            <span className="hidden lg:inline">Recordatorios automáticos</span>
           </TabsTrigger>
           <TabsTrigger value="subscription" data-testid="tab_subscription">
             <Crown className="mr-2 h-4 w-4 hidden lg:block" />
@@ -155,6 +171,10 @@ function SettingsContent() {
           ) : (
             <PaymentMethodsSection businessProfile={profile ?? null} />
           )}
+        </TabsContent>
+
+        <TabsContent value="reminders" className="mt-6">
+          <ReminderSettingsSection />
         </TabsContent>
 
         <TabsContent value="subscription" className="mt-6">

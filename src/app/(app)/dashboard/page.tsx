@@ -13,6 +13,9 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { InvoiceStatusBadge } from '@/components/invoices/invoice-status-badge';
 import { MonthlyIncomeChart } from '@/components/invoices/monthly-income-chart';
 import { formatCalendarDate } from '@/lib/utils/date-format';
+import { useUpgradePrompt } from '@/components/subscription/upgrade-prompt';
+import { usePlanState } from '@/hooks/subscription';
+import { overdueNoticeText } from '@/lib/pro-gate';
 
 // Animation variants for staggered entrance
 const containerVariants = {
@@ -70,6 +73,9 @@ export default function DashboardPage() {
   const { user, isLoading: isAuthLoading } = useAuth();
   const { data: summary, isLoading: isSummaryLoading } = useDashboardSummary();
   const { data: recentInvoices, isLoading: isInvoicesLoading } = useInvoices({ limit: 5 });
+
+  const { gate } = usePlanState();
+  const { openUpgradePrompt } = useUpgradePrompt();
 
   const isLoading = isAuthLoading;
 
@@ -148,6 +154,20 @@ export default function DashboardPage() {
               </Link>
             </Button>
           </div>
+        </motion.div>
+      )}
+
+      {!isSummaryLoading && overdueCount > 0 && gate.offersUpgrade && (
+        <motion.div variants={itemVariants}>
+          <button
+            type="button"
+            onClick={openUpgradePrompt}
+            className="flex w-full items-center gap-3 rounded-lg border bg-muted/40 p-4 text-left text-sm font-medium hover:bg-muted"
+            data-testid="overdue-upgrade-notice"
+          >
+            <Sparkles className="h-5 w-5 text-primary" />
+            {overdueNoticeText(overdueCount)}
+          </button>
         </motion.div>
       )}
 

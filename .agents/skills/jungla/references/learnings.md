@@ -76,3 +76,7 @@ Format: `## AAAA-MM-DD · <title>` then what happened, the evidence, and what to
 ## 2026-12-27 · G4 is switched off in SoloQ (owner, item 697)
 
 - The owner chose to keep the untaken stories in `Backlog` as student stock. No G4 sweep, proactive or otherwise.
+
+## 2026-12-28 · wait-jungla.sh has no --help
+
+- `wait-jungla.sh --help` is not a flag: the script takes it as the Slack timestamp and starts a real watcher that blocks the call for up to the max wait. Read the usage in the file header; the only flag is `--probe`.

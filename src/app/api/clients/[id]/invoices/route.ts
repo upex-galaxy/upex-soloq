@@ -1,16 +1,12 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { createServerFromRequest } from '@/lib/supabase/server';
-import type { Invoice, InvoiceStatus } from '@/lib/types';
+import type { Invoice } from '@/lib/types';
+import { calculateInvoiceHistorySummary, type InvoiceHistorySummary } from '@/lib/utils/client-invoice-summary';
+import { isIsoDate, utcCalendarDate } from '@/lib/utils/overdue';
 
 // =============================================================================
 // Types
 // =============================================================================
-
-interface InvoiceHistorySummary {
-  totalInvoiced: number;
-  totalPaid: number;
-  totalPending: number;
-}
 
 interface ClientInvoicesResponse {
   data?: Invoice[];
@@ -23,53 +19,6 @@ interface RouteContext {
 }
 
 // =============================================================================
-// Helper Functions
-// =============================================================================
-
-/**
- * Calculate invoice totals by status
- * - Total Invoiced: sent + paid + overdue (excludes draft and cancelled)
- * - Total Paid: sum of paid invoices
- * - Total Pending: sent + overdue (awaiting payment)
- */
-function calculateSummary(invoices: Invoice[]): InvoiceHistorySummary {
-  const COUNTABLE_STATUSES: InvoiceStatus[] = ['sent', 'paid', 'overdue'];
-  const PAID_STATUSES: InvoiceStatus[] = ['paid'];
-  const PENDING_STATUSES: InvoiceStatus[] = ['sent', 'overdue'];
-
-  let totalInvoiced = 0;
-  let totalPaid = 0;
-  let totalPending = 0;
-
-  for (const invoice of invoices) {
-    const total = Number(invoice.total) || 0;
-    const status = invoice.status;
-
-    // Skip invoices without status (shouldn't happen, but handle gracefully)
-    if (!status) continue;
-
-    if (COUNTABLE_STATUSES.includes(status)) {
-      totalInvoiced += total;
-    }
-
-    if (PAID_STATUSES.includes(status)) {
-      totalPaid += total;
-    }
-
-    if (PENDING_STATUSES.includes(status)) {
-      totalPending += total;
-    }
-  }
-
-  // Round to 2 decimal places
-  return {
-    totalInvoiced: Math.round(totalInvoiced * 100) / 100,
-    totalPaid: Math.round(totalPaid * 100) / 100,
-    totalPending: Math.round(totalPending * 100) / 100,
-  };
-}
-
-// =============================================================================
 // GET /api/clients/[id]/invoices - Get client's invoice history
 // =============================================================================
 
@@ -78,7 +27,11 @@ function calculateSummary(invoices: Invoice[]): InvoiceHistorySummary {
  *
  * Returns:
  * - List of invoices ordered by issue_date DESC
- * - Summary with totalInvoiced, totalPaid, totalPending
+ * - Summary with totalInvoiced, totalPaid, totalPending, totalOverdue
+ *
+ * Query:
+ * - today (optional, YYYY-MM-DD): the caller's calendar date used for overdue;
+ *   missing or invalid falls back to the UTC date
  *
  * Business Rules:
  * - RLS ensures user can only see their own client's invoices
@@ -140,7 +93,9 @@ export async function GET(
     }
 
     // Calculate summary
-    const summary = calculateSummary(invoices || []);
+    const todayParam = request.nextUrl.searchParams.get('today');
+    const today = isIsoDate(todayParam) ? todayParam : utcCalendarDate();
+    const summary = calculateInvoiceHistorySummary(invoices || [], today);
 
     return NextResponse.json({
       data: invoices || [],

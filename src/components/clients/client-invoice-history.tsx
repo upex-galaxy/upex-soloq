@@ -16,7 +16,8 @@ import {
 import { Skeleton } from '@/components/ui/skeleton';
 import { InvoiceStatusBadge } from '@/components/invoices/invoice-status-badge';
 import { useClientInvoices, type InvoiceHistorySummary } from '@/hooks/clients';
-import type { Invoice } from '@/lib/types';
+import type { Invoice, InvoiceStatus } from '@/lib/types';
+import { getEffectiveStatus } from '@/lib/utils/overdue';
 
 // =============================================================================
 // Types
@@ -77,10 +78,16 @@ function TotalsSummary({ summary, isLoading }: TotalsSummaryProps) {
       color: 'text-amber-600',
       testId: 'total-pending',
     },
+    {
+      title: 'Vencido',
+      value: summary.totalOverdue,
+      color: 'text-red-600',
+      testId: 'total-overdue',
+    },
   ];
 
   return (
-    <div className="grid gap-4 md:grid-cols-3" data-testid="invoice-totals-summary">
+    <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4" data-testid="invoice-totals-summary">
       {cards.map(card => (
         <Card key={card.testId}>
           <CardContent className="p-4">
@@ -109,10 +116,11 @@ function TotalsSummary({ summary, isLoading }: TotalsSummaryProps) {
 
 interface InvoiceTableProps {
   invoices: Invoice[];
+  today: string;
   isLoading: boolean;
 }
 
-function InvoiceTable({ invoices, isLoading }: InvoiceTableProps) {
+function InvoiceTable({ invoices, today, isLoading }: InvoiceTableProps) {
   if (isLoading) {
     return (
       <div className="space-y-3">
@@ -162,7 +170,11 @@ function InvoiceTable({ invoices, isLoading }: InvoiceTableProps) {
                 {formatCurrency(Number(invoice.total) || 0, invoice.currency || 'USD')}
               </TableCell>
               <TableCell>
-                {invoice.status && <InvoiceStatusBadge status={invoice.status} />}
+                {invoice.status && (
+                  <InvoiceStatusBadge
+                    status={getEffectiveStatus(invoice.status, invoice.due_date, today) as InvoiceStatus}
+                  />
+                )}
               </TableCell>
             </TableRow>
           ))}
@@ -208,7 +220,7 @@ function EmptyState({ clientId, clientName }: EmptyStateProps) {
  * ClientInvoiceHistory - Shows invoice history for a specific client
  *
  * Features:
- * - Summary cards with Total Invoiced, Total Paid, Total Pending
+ * - Summary cards with Total Invoiced, Total Paid, Total Pending, Overdue
  * - Table with invoice list (number, date, amount, status)
  * - Click to navigate to invoice detail
  * - Empty state with CTA to create invoice
@@ -221,7 +233,7 @@ function EmptyState({ clientId, clientName }: EmptyStateProps) {
  * - FTP-005/006/007: Totals calculation display
  */
 export function ClientInvoiceHistory({ clientId, clientName }: ClientInvoiceHistoryProps) {
-  const { invoices, summary, isLoading, isError, error, refetch } = useClientInvoices(clientId);
+  const { invoices, summary, today, isLoading, isError, error, refetch } = useClientInvoices(clientId);
 
   if (isError) {
     return (
@@ -261,7 +273,7 @@ export function ClientInvoiceHistory({ clientId, clientName }: ClientInvoiceHist
           {!isLoading && invoices.length === 0 ? (
             <EmptyState clientId={clientId} clientName={clientName} />
           ) : (
-            <InvoiceTable invoices={invoices} isLoading={isLoading} />
+            <InvoiceTable invoices={invoices} today={today} isLoading={isLoading} />
           )}
         </CardContent>
       </Card>

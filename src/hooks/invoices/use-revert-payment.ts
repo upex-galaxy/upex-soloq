@@ -34,6 +34,7 @@ export function useRevertPayment() {
         queryClient.invalidateQueries({ queryKey: ['invoice', variables.invoiceId] });
         queryClient.invalidateQueries({ queryKey: ['invoices'] });
         queryClient.invalidateQueries({ queryKey: ['invoices', 'dashboard'] });
+        queryClient.invalidateQueries({ queryKey: ['client-invoices'] });
       },
     }
   );

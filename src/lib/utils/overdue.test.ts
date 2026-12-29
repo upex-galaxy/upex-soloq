@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'bun:test';
-import { isInvoiceOverdue } from './overdue';
+import {
+  calendarDate,
+  getDaysOverdue,
+  getEffectiveStatus,
+  isInvoiceOverdue,
+  isIsoDate,
+  utcCalendarDate,
+} from './overdue';
 
 function isoDaysFromToday(offset: number): string {
   const date = new Date();
@@ -29,5 +36,56 @@ describe('isInvoiceOverdue', () => {
     expect(isInvoiceOverdue('paid', isoDaysFromToday(-10))).toBe(false);
     expect(isInvoiceOverdue('draft', isoDaysFromToday(-10))).toBe(false);
     expect(isInvoiceOverdue('cancelled', isoDaysFromToday(-10))).toBe(false);
+  });
+});
+
+describe('day boundary', () => {
+  it('does not mark an invoice due today as overdue, and does the next day', () => {
+    expect(isInvoiceOverdue('sent', '2027-01-15', '2027-01-15')).toBe(false);
+    expect(isInvoiceOverdue('sent', '2027-01-15', '2027-01-16')).toBe(true);
+    expect(isInvoiceOverdue('sent', '2027-01-14', '2027-01-15')).toBe(true);
+  });
+
+  it('keeps the label as sent on the due date and overdue after it', () => {
+    expect(getEffectiveStatus('sent', '2027-01-15', '2027-01-15')).toBe('sent');
+    expect(getEffectiveStatus('sent', '2027-01-15', '2027-01-16')).toBe('overdue');
+  });
+
+  it('counts whole days overdue', () => {
+    expect(getDaysOverdue('2027-01-10', '2027-01-15')).toBe(5);
+    expect(getDaysOverdue('2027-01-15', '2027-01-15')).toBe(0);
+    expect(getDaysOverdue('2027-01-20', '2027-01-15')).toBe(0);
+  });
+
+  it('validates calendar dates', () => {
+    expect(isIsoDate('2027-01-15')).toBe(true);
+    expect(isIsoDate('2027-02-30')).toBe(false);
+    expect(isIsoDate('15/01/2027')).toBe(false);
+    expect(isIsoDate(null)).toBe(false);
+  });
+
+  it('is not overdue on the due day in any timezone west or east of UTC', () => {
+    const original = process.env.TZ;
+    try {
+      for (const tz of ['America/Argentina/Buenos_Aires', 'America/Los_Angeles', 'UTC', 'Asia/Tokyo', 'Pacific/Kiritimati']) {
+        process.env.TZ = tz;
+        const morning = new Date(2027, 0, 15, 8, 0, 0);
+        const night = new Date(2027, 0, 15, 22, 30, 0);
+        expect(calendarDate(morning)).toBe('2027-01-15');
+        expect(calendarDate(night)).toBe('2027-01-15');
+        expect(isInvoiceOverdue('sent', '2027-01-15', calendarDate(morning))).toBe(false);
+        expect(isInvoiceOverdue('sent', '2027-01-15', calendarDate(night))).toBe(false);
+        const nextDay = new Date(2027, 0, 16, 0, 5, 0);
+        expect(isInvoiceOverdue('sent', '2027-01-15', calendarDate(nextDay))).toBe(true);
+      }
+    } finally {
+      if (original === undefined) delete process.env.TZ;
+      else process.env.TZ = original;
+    }
+  });
+
+  it('defaults the API day to UTC', () => {
+    expect(utcCalendarDate(new Date('2027-01-15T23:30:00Z'))).toBe('2027-01-15');
+    expect(utcCalendarDate(new Date('2027-01-16T00:30:00Z'))).toBe('2027-01-16');
   });
 });

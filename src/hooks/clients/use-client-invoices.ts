@@ -2,6 +2,7 @@
 
 import { useQuery } from '@tanstack/react-query';
 import type { Invoice } from '@/lib/types';
+import { calendarDate } from '@/lib/utils/overdue';
 
 // =============================================================================
 // Types
@@ -11,6 +12,7 @@ export interface InvoiceHistorySummary {
   totalInvoiced: number;
   totalPaid: number;
   totalPending: number;
+  totalOverdue: number;
 }
 
 interface ClientInvoicesResponse {
@@ -22,6 +24,7 @@ interface ClientInvoicesResponse {
 interface UseClientInvoicesResult {
   invoices: Invoice[];
   summary: InvoiceHistorySummary;
+  today: string;
   isLoading: boolean;
   isError: boolean;
   error: Error | null;
@@ -42,10 +45,11 @@ interface UseClientInvoicesResult {
  * const { invoices, summary, isLoading } = useClientInvoices(clientId);
  */
 export function useClientInvoices(clientId: string): UseClientInvoicesResult {
+  const today = calendarDate();
   const query = useQuery<ClientInvoicesResponse, Error>({
-    queryKey: ['client-invoices', clientId],
+    queryKey: ['client-invoices', clientId, today],
     queryFn: async () => {
-      const response = await fetch(`/api/clients/${clientId}/invoices`);
+      const response = await fetch(`/api/clients/${clientId}/invoices?today=${today}`);
 
       if (!response.ok) {
         const errorData = await response.json().catch(() => ({}));
@@ -63,11 +67,13 @@ export function useClientInvoices(clientId: string): UseClientInvoicesResult {
     totalInvoiced: 0,
     totalPaid: 0,
     totalPending: 0,
+    totalOverdue: 0,
   };
 
   return {
     invoices: query.data?.data || [],
     summary: query.data?.summary || defaultSummary,
+    today,
     isLoading: query.isLoading,
     isError: query.isError,
     error: query.error,

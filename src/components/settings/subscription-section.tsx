@@ -10,7 +10,8 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
-import { useSubscription } from '@/hooks/subscription';
+import { useStartCheckout, useSubscription } from '@/hooks/subscription';
+import { PLAN_UNKNOWN_MESSAGE } from '@/lib/pro-gate';
 import { PRO_PRICE_INTERVAL_LABEL, PRO_PRICE_LABEL, getSubscriptionView } from '@/lib/subscription';
 
 const ACTIVATION_TIMEOUT_MS = 30_000;
@@ -23,6 +24,11 @@ const STATUS_LABELS = {
   past_due_grace: 'Pago fallido',
   past_due_expired: 'Pago pendiente',
 } as const;
+
+const COMPARISON_ROWS = [
+  { feature: 'Facturas ilimitadas', free: true, pro: true },
+  { feature: 'Recordatorios automáticos', free: false, pro: true },
+] as const;
 
 const PORTAL_ERROR_MESSAGE = 'No pudimos abrir el portal de facturación. Inténtalo de nuevo en un momento.';
 
@@ -40,10 +46,10 @@ export function SubscriptionSection({ upgradeStatus }: SubscriptionSectionProps)
   const returnedFromCheckout = upgradeStatus === 'success';
   const returnedFromPortal = upgradeStatus === 'portal';
   const [timedOut, setTimedOut] = useState(false);
-  const [redirecting, setRedirecting] = useState(false);
+  const { startCheckout, redirecting } = useStartCheckout();
   const [openingPortal, setOpeningPortal] = useState(false);
 
-  const { data: subscription, isLoading } = useSubscription({
+  const { data: subscription, isLoading, isError, refetch, isFetching } = useSubscription({
     poll: (returnedFromCheckout || returnedFromPortal) && !timedOut,
   });
   const view = getSubscriptionView(subscription);
@@ -79,36 +85,6 @@ export function SubscriptionSection({ upgradeStatus }: SubscriptionSectionProps)
     }
   }
 
-  async function startCheckout() {
-    setRedirecting(true);
-    try {
-      const response = await fetch('/api/billing/checkout', { method: 'POST' });
-      const body = (await response.json()) as { url?: string; error?: string; endsAt?: string };
-
-      if (response.status === 409) {
-        toast.info(
-          body.endsAt
-            ? `Ya tienes Pro hasta el ${formatDate(body.endsAt)}. Reactívalo desde la página de tu suscripción.`
-            : (body.error ?? 'Ya tienes el plan Pro')
-        );
-        await queryClient.invalidateQueries({ queryKey: ['subscription'] });
-        setRedirecting(false);
-        return;
-      }
-
-      if (!response.ok || !body.url) {
-        toast.error(body.error ?? 'No pudimos iniciar el pago. Intenta de nuevo.');
-        setRedirecting(false);
-        return;
-      }
-
-      window.location.assign(body.url);
-    } catch {
-      toast.error('No pudimos iniciar el pago. Intenta de nuevo.');
-      setRedirecting(false);
-    }
-  }
-
   if (isLoading) {
     return (
       <Card>
@@ -121,6 +97,27 @@ export function SubscriptionSection({ upgradeStatus }: SubscriptionSectionProps)
           <Skeleton className="h-10 w-40" />
         </CardContent>
       </Card>
+    );
+  }
+
+  if (isError && subscription === undefined) {
+    return (
+      <Alert variant="destructive" data-testid="subscription_plan_unknown">
+        <AlertTriangle className="h-4 w-4" />
+        <AlertTitle>{PLAN_UNKNOWN_MESSAGE}</AlertTitle>
+        <AlertDescription>
+          <Button
+            size="sm"
+            variant="outline"
+            onClick={() => void refetch()}
+            disabled={isFetching}
+            data-testid="subscription_plan_retry"
+          >
+            {isFetching && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+            Reintentar
+          </Button>
+        </AlertDescription>
+      </Alert>
     );
   }
 
@@ -306,6 +303,24 @@ export function SubscriptionSection({ upgradeStatus }: SubscriptionSectionProps)
 
           {view.canUpgrade && (
             <div className="space-y-3">
+              <table className="w-full text-sm" data-testid="subscription_comparison">
+                <thead>
+                  <tr className="border-b text-left text-muted-foreground">
+                    <th className="py-2 font-medium">Función</th>
+                    <th className="py-2 font-medium">Gratis</th>
+                    <th className="py-2 font-medium">Pro</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {COMPARISON_ROWS.map(row => (
+                    <tr key={row.feature} className="border-b">
+                      <td className="py-2">{row.feature}</td>
+                      <td className="py-2">{row.free ? 'Sí' : 'No'}</td>
+                      <td className="py-2">{row.pro ? 'Sí' : 'No'}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
               <p className="text-2xl font-bold" data-testid="subscription_price">
                 {PRO_PRICE_LABEL}{' '}
                 <span className="text-base font-normal text-muted-foreground">

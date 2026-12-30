@@ -43,6 +43,15 @@
         "CreateQaPracticeSessionOutcome",
         "createQaPracticeSession"
       ]
+    },
+    {
+      "name": "reminders",
+      "door": "src/features/reminders/index.ts",
+      "exports": [
+        "ReminderSaveDeps",
+        "ReminderSaveResult",
+        "saveReminderSettings"
+      ]
     }
   ],
   "warnings": []

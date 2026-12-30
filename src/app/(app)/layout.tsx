@@ -5,10 +5,12 @@ import { AppSidebar } from '@/components/layout/app-sidebar';
 import { Separator } from '@/components/ui/separator';
 import { DynamicBreadcrumb } from '@/components/layout/dynamic-breadcrumb';
 import { BreadcrumbProvider } from '@/contexts/breadcrumb-context';
+import { UpgradePromptProvider } from '@/components/subscription/upgrade-prompt';
 
 export default function AppLayout({ children }: { children: React.ReactNode }) {
   return (
     <BreadcrumbProvider>
+      <UpgradePromptProvider>
       <SidebarProvider>
         <AppSidebar />
         <SidebarInset>
@@ -23,6 +25,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
           <main className="flex-1 p-6">{children}</main>
         </SidebarInset>
       </SidebarProvider>
+      </UpgradePromptProvider>
     </BreadcrumbProvider>
   );
 }

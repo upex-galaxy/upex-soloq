@@ -47,6 +47,16 @@ function dayNumber(isoDate: string): number {
   return Math.round(Date.UTC(y, m - 1, d) / MS_PER_DAY);
 }
 
+export function resolveClientToday(candidate: unknown, now: Date = new Date()): string {
+  const utc = utcCalendarDate(now);
+  if (typeof candidate !== 'string' || !isIsoDate(candidate)) return utc;
+  return Math.abs(dayNumber(candidate) - dayNumber(utc)) > 1 ? utc : candidate;
+}
+
+export function revertedInvoiceStatus(dueDate: string | null, today: string): 'sent' | 'overdue' {
+  return isInvoiceOverdue('sent', dueDate, today) ? 'overdue' : 'sent';
+}
+
 /**
  * Check if an invoice is overdue based on status and due date (client-safe).
  * `today` is a YYYY-MM-DD calendar date; it defaults to the machine's local day.

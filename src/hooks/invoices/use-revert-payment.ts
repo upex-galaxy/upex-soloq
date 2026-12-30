@@ -1,6 +1,7 @@
 'use client';
 
 import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { calendarDate } from '@/lib/utils/overdue';
 
 interface RevertPaymentInput {
   invoiceId: string;
@@ -21,6 +22,7 @@ export function useRevertPayment() {
         const response = await fetch(`/api/invoices/${invoiceId}/revert-payment`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ today: calendarDate() }),
         });
 
         if (!response.ok) {

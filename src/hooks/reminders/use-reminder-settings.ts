@@ -14,7 +14,7 @@ export function useReminderSettings(enabled: boolean) {
         data: { user },
       } = await supabase.auth.getUser();
 
-      if (!user) return null;
+      if (!user) throw new Error('No active session');
 
       const { data, error } = await supabase
         .from('reminder_settings')

@@ -125,8 +125,12 @@ export async function POST(request: Request, context: RouteContext) {
 
     if (updateError) {
       console.error('Error updating invoice status:', updateError);
+      const { error: rollbackError } = await supabase.from('payments').delete().eq('id', payment.id);
+      if (rollbackError) {
+        console.error('Error removing the payment after a failed status update:', rollbackError);
+      }
       return NextResponse.json(
-        { error: 'Pago registrado pero error al actualizar estado de factura' },
+        { error: 'Error al registrar el pago' },
         { status: 500 }
       );
     }

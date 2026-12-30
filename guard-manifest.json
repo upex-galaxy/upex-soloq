@@ -48,8 +48,12 @@
       "name": "reminders",
       "door": "src/features/reminders/index.ts",
       "exports": [
+        "ReminderJobDeps",
+        "ReminderJobInput",
+        "ReminderJobResult",
         "ReminderSaveDeps",
         "ReminderSaveResult",
+        "runReminderJob",
         "saveReminderSettings"
       ]
     }

@@ -30,7 +30,7 @@ export interface SendInvoiceEmailParams {
   invoiceNumber: string;
   /** Client name for personalization */
   clientName: string;
-  /** Formatted total amount (e.g., "$1,234.56") */
+  /** Formatted total amount (e.g., "1,234.56 USD") */
   total: string;
   /** Due date in readable format */
   dueDate: string;

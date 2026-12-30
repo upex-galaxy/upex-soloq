@@ -2,6 +2,15 @@ import { NextResponse } from 'next/server';
 import { createServerFromRequest } from '@/lib/supabase/server';
 import { createInvoiceApiSchema } from '@/lib/validations/invoice';
 import {
+  INVALID_DATE_RANGE_ERROR,
+  applyIssueDateRange,
+  parseInvoiceDateRange,
+} from '@/lib/validations/invoice-date-range';
+import {
+  applyInvoiceClientFilter,
+  parseInvoiceClientId,
+} from '@/lib/validations/invoice-client-filter';
+import {
   calculateTax,
   calculateTotal,
   calculateDiscountAmount,
@@ -360,9 +369,12 @@ export async function POST(request: Request): Promise<NextResponse<CreateInvoice
  *   then sent & nearest due, then others). See src/lib/utils/overdue.ts.
  * - sortOrder: 'asc' | 'desc' (default: 'desc') - Sort direction.
  *   Ignored when sortBy='urgency' (urgency always ranks most-urgent first).
+ * - dateFrom / dateTo: YYYY-MM-DD (optional) - Inclusive issue_date range
+ * - clientId: UUID (optional) - Only invoices of this client; empty means no filter
  *
  * Responses:
  * - 200: List of invoices with pagination
+ * - 400: Invalid date range or malformed clientId
  * - 401: Unauthorized
  * - 500: Internal server error
  */
@@ -387,6 +399,20 @@ export async function GET(request: Request): Promise<NextResponse<ListInvoicesRe
     const limit = Math.min(50, Math.max(1, parseInt(url.searchParams.get('limit') || '20', 10)));
     const offset = (page - 1) * limit;
 
+    const dateRange = parseInvoiceDateRange(
+      url.searchParams.get('dateFrom'),
+      url.searchParams.get('dateTo')
+    );
+    if (!dateRange.success) {
+      return NextResponse.json({ error: INVALID_DATE_RANGE_ERROR }, { status: 400 });
+    }
+
+    const clientFilter = parseInvoiceClientId(url.searchParams.get('clientId'));
+    if (!clientFilter.success) {
+      return NextResponse.json({ error: INVALID_DATE_RANGE_ERROR }, { status: 400 });
+    }
+    const clientId = clientFilter.data;
+
     // Sort params
     const validSortFields = ['created_at', 'updated_at', 'issue_date', 'due_date', 'total', 'invoice_number', 'status', 'urgency'];
     const sortByParam = url.searchParams.get('sortBy') || 'created_at';
@@ -410,7 +436,12 @@ export async function GET(request: Request): Promise<NextResponse<ListInvoicesRe
           .order('due_date', { ascending: true, nullsFirst: false })
           .order('created_at', { ascending: false });
       }
-      return q.order(sortBy, { ascending: sortOrder === 'asc' });
+      const sorted = q.order(sortBy, {
+        ascending: sortOrder === 'asc',
+        nullsFirst: sortBy === 'total' && sortOrder === 'asc',
+      });
+      if (sortBy === 'created_at') return sorted.order('id', { ascending: false });
+      return sorted.order('created_at', { ascending: false }).order('id', { ascending: false });
     };
 
     // Search param
@@ -435,7 +466,9 @@ export async function GET(request: Request): Promise<NextResponse<ListInvoicesRe
         )
         .is('deleted_at', null);
 
-      searchQuery = applyOrdering(searchQuery);
+      searchQuery = applyOrdering(
+        applyInvoiceClientFilter(applyIssueDateRange(searchQuery, dateRange.data), clientId)
+      );
 
       if (status) {
         searchQuery = searchQuery.eq('status', status);
@@ -474,10 +507,11 @@ export async function GET(request: Request): Promise<NextResponse<ListInvoicesRe
     }
 
     // Standard query (no search) — uses DB-level pagination
-    let query = supabase
-      .from('invoices')
-      .select(
-        `
+    const buildListQuery = () => {
+      let q = supabase
+        .from('invoices')
+        .select(
+          `
         *,
         client:clients!inner (
           id,
@@ -487,19 +521,28 @@ export async function GET(request: Request): Promise<NextResponse<ListInvoicesRe
           tax_id
         )
       `,
-        { count: 'exact' }
-      )
-      .is('deleted_at', null);
+          { count: 'exact' }
+        )
+        .is('deleted_at', null);
 
-    query = applyOrdering(query);
-    query = query.range(offset, offset + limit - 1);
+      q = applyOrdering(applyInvoiceClientFilter(applyIssueDateRange(q, dateRange.data), clientId));
+      if (status) {
+        q = q.eq('status', status);
+      }
+      return q;
+    };
 
-    // Apply status filter if provided
-    if (status) {
-      query = query.eq('status', status);
+    let { data: invoices, error: queryError, count } = await buildListQuery().range(
+      offset,
+      offset + limit - 1
+    );
+
+    if (queryError?.code === 'PGRST103') {
+      const countResult = await buildListQuery().range(0, 0);
+      invoices = [];
+      queryError = countResult.error;
+      count = countResult.count;
     }
-
-    const { data: invoices, error: queryError, count } = await query;
 
     if (queryError) {
       console.error('Error fetching invoices:', queryError);

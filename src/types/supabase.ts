@@ -462,13 +462,45 @@ export type Database = {
         }
         Relationships: []
       }
+      subscription_events: {
+        Row: {
+          event_created: string
+          event_id: string
+          event_type: string
+          id: string
+          outcome: string
+          processed_at: string
+          user_id: string
+        }
+        Insert: {
+          event_created: string
+          event_id: string
+          event_type: string
+          id?: string
+          outcome: string
+          processed_at?: string
+          user_id: string
+        }
+        Update: {
+          event_created?: string
+          event_id?: string
+          event_type?: string
+          id?: string
+          outcome?: string
+          processed_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       subscription: {
         Row: {
+          cancel_at: string | null
           cancel_at_period_end: boolean | null
           created_at: string | null
           current_period_end: string | null
           current_period_start: string | null
           id: string
+          past_due_since: string | null
           plan: Database["public"]["Enums"]["subscription_plan"] | null
           status: Database["public"]["Enums"]["subscription_status"] | null
           stripe_customer_id: string | null
@@ -477,11 +509,13 @@ export type Database = {
           user_id: string
         }
         Insert: {
+          cancel_at?: string | null
           cancel_at_period_end?: boolean | null
           created_at?: string | null
           current_period_end?: string | null
           current_period_start?: string | null
           id?: string
+          past_due_since?: string | null
           plan?: Database["public"]["Enums"]["subscription_plan"] | null
           status?: Database["public"]["Enums"]["subscription_status"] | null
           stripe_customer_id?: string | null
@@ -490,11 +524,13 @@ export type Database = {
           user_id: string
         }
         Update: {
+          cancel_at?: string | null
           cancel_at_period_end?: boolean | null
           created_at?: string | null
           current_period_end?: string | null
           current_period_start?: string | null
           id?: string
+          past_due_since?: string | null
           plan?: Database["public"]["Enums"]["subscription_plan"] | null
           status?: Database["public"]["Enums"]["subscription_status"] | null
           stripe_customer_id?: string | null
@@ -509,7 +545,34 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
-      [_ in never]: never
+      apply_subscription_update: {
+        Args: {
+          p_cancel_at: string
+          p_cancel_at_period_end: boolean
+          p_customer_id: string
+          p_event_created: string
+          p_event_id: string
+          p_event_type: string
+          p_period_end: string
+          p_period_start: string
+          p_status: string
+          p_subscription_id: string
+        }
+        Returns: string
+      }
+      apply_checkout_completed: {
+        Args: {
+          p_customer_id: string
+          p_event_created: string
+          p_event_id: string
+          p_event_type: string
+          p_period_end: string
+          p_period_start: string
+          p_subscription_id: string
+          p_user_id: string
+        }
+        Returns: string
+      }
     }
     Enums: {
       discount_type: "percentage" | "fixed"

@@ -12,6 +12,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Skeleton } from '@/components/ui/skeleton';
 import { InvoiceStatusBadge } from '@/components/invoices/invoice-status-badge';
 import { MonthlyIncomeChart } from '@/components/invoices/monthly-income-chart';
+import { formatCalendarDate } from '@/lib/utils/date-format';
 
 // Animation variants for staggered entrance
 const containerVariants = {
@@ -63,14 +64,6 @@ function formatCurrency(amount: number): string {
     style: 'currency',
     currency: 'USD',
   }).format(amount);
-}
-
-function formatDate(date: string): string {
-  return new Date(date).toLocaleDateString('en-US', {
-    day: '2-digit',
-    month: 'short',
-    year: 'numeric',
-  });
 }
 
 export default function DashboardPage() {
@@ -441,7 +434,7 @@ export default function DashboardPage() {
                           <InvoiceStatusBadge status={invoice.status ?? 'draft'} />
                         </TableCell>
                         <TableCell className="text-muted-foreground">
-                          {invoice.due_date ? formatDate(invoice.due_date) : '-'}
+                          {invoice.due_date ? formatCalendarDate(invoice.due_date) : '-'}
                         </TableCell>
                       </TableRow>
                     ))}

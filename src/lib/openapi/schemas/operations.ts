@@ -21,8 +21,16 @@ export const ListInvoicesResponseSchema = z
 
 export const ClientInvoicesResponseSchema = z
   .object({
-    invoices: z.array(InvoiceSchema),
-    total: z.number().int().min(0),
+    data: z.array(InvoiceSchema),
+    summary: z.object({
+      totalInvoiced: z.number().openapi({ description: 'Sum of sent, paid and overdue invoices' }),
+      totalPaid: z.number().openapi({ description: 'Sum of paid invoices' }),
+      totalPending: z.number().openapi({ description: 'Sum of sent and overdue invoices' }),
+      totalOverdue: z.number().openapi({
+        description:
+          'Sum of stored overdue invoices plus sent invoices whose due date is before the given day',
+      }),
+    }),
     error: z.string().optional(),
   })
   .openapi('ClientInvoicesResponse');
@@ -102,11 +110,23 @@ registry.registerPath({
   tags: ['Clients'],
   operationId: 'listClientInvoices',
   summary: 'List invoices for a client',
-  description: 'Returns invoices belonging to the specified client owned by the authenticated user.',
+  description:
+    'Returns invoices of the specified client (data) and their totals (summary: totalInvoiced, totalPaid, totalPending, totalOverdue).',
   security: authSecurity,
   request: {
     params: z.object({
       id: z.string().uuid().openapi({ description: 'Client UUID' }),
+    }),
+    query: z.object({
+      today: z
+        .string()
+        .regex(/^\d{4}-\d{2}-\d{2}$/)
+        .optional()
+        .openapi({
+          description:
+            "Caller's calendar date, YYYY-MM-DD, used to decide which invoices are overdue; defaults to the UTC date",
+          example: '2027-01-15',
+        }),
     }),
   },
   responses: {
@@ -137,6 +157,20 @@ registry.registerPath({
     query: z.object({
       status: InvoiceStatusSchema.optional(),
       search: z.string().optional(),
+      dateFrom: z
+        .string()
+        .regex(/^\d{4}-\d{2}-\d{2}$/)
+        .optional()
+        .openapi({ description: 'Issue date lower bound, YYYY-MM-DD, inclusive', example: '2026-01-01' }),
+      dateTo: z
+        .string()
+        .regex(/^\d{4}-\d{2}-\d{2}$/)
+        .optional()
+        .openapi({ description: 'Issue date upper bound, YYYY-MM-DD, inclusive', example: '2026-12-31' }),
+      sortBy: z
+        .enum(['created_at', 'updated_at', 'issue_date', 'due_date', 'total', 'invoice_number', 'status', 'urgency'])
+        .optional(),
+      sortOrder: z.enum(['asc', 'desc']).optional(),
       page: z.coerce.number().int().positive().optional(),
       limit: z.coerce.number().int().positive().max(50).optional(),
     }),
@@ -145,6 +179,10 @@ registry.registerPath({
     200: {
       description: 'Paginated invoice list',
       content: { 'application/json': { schema: ListInvoicesResponseSchema } },
+    },
+    400: {
+      description: 'Datos inválidos',
+      content: { 'application/json': { schema: ErrorResponseSchema } },
     },
     401: {
       description: 'Unauthorized',
@@ -398,6 +436,24 @@ registry.registerPath({
     params: z.object({
       id: z.string().uuid().openapi({ description: 'Invoice UUID' }),
     }),
+    body: {
+      required: false,
+      content: {
+        'application/json': {
+          schema: z.object({
+            today: z
+              .string()
+              .regex(/^\d{4}-\d{2}-\d{2}$/)
+              .optional()
+              .openapi({
+                description:
+                  "Caller's calendar date (YYYY-MM-DD). The invoice returns to overdue only when due_date is before it. Falls back to the server's UTC date when missing, invalid or more than one day from it.",
+                example: '2027-01-15',
+              }),
+          }),
+        },
+      },
+    },
   },
   responses: {
     200: {

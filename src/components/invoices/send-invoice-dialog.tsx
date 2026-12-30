@@ -15,6 +15,8 @@ import {
 } from '@/components/ui/alert-dialog';
 import { useSendInvoice } from '@/hooks/invoices';
 
+import { sendInvoiceWithFeedback, shouldCloseSendDialog } from './send-invoice-feedback';
+
 interface SendInvoiceDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -32,22 +34,19 @@ export function SendInvoiceDialog({
   clientName,
   clientEmail,
 }: SendInvoiceDialogProps) {
-  const { mutate: sendInvoice, isPending } = useSendInvoice();
+  const { mutateAsync: sendInvoice, isPending } = useSendInvoice();
 
-  const handleSend = () => {
-    sendInvoice(invoiceId, {
-      onSuccess: () => {
-        toast.success('Factura enviada correctamente');
-        onOpenChange(false);
-      },
-      onError: (error) => {
-        toast.error(error.message || 'Error al enviar la factura');
-      },
-    });
+  const handleSend = async () => {
+    const sent = await sendInvoiceWithFeedback(() => sendInvoice(invoiceId), toast);
+    if (sent) onOpenChange(false);
+  };
+
+  const handleOpenChange = (nextOpen: boolean) => {
+    if (shouldCloseSendDialog(nextOpen, isPending)) onOpenChange(nextOpen);
   };
 
   return (
-    <AlertDialog open={open} onOpenChange={onOpenChange}>
+    <AlertDialog open={open} onOpenChange={handleOpenChange}>
       <AlertDialogContent data-testid="send-invoice-dialog">
         <AlertDialogHeader>
           <AlertDialogTitle>Enviar Factura</AlertDialogTitle>
@@ -62,7 +61,10 @@ export function SendInvoiceDialog({
             Cancelar
           </AlertDialogCancel>
           <AlertDialogAction
-            onClick={handleSend}
+            onClick={event => {
+              event.preventDefault();
+              void handleSend();
+            }}
             disabled={isPending}
             data-testid="confirm-send-button"
           >

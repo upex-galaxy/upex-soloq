@@ -4,7 +4,20 @@ import { Suspense, useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { motion } from 'framer-motion';
-import { Plus, FileText, AlertCircle, Search, X, CheckCircle, Send } from 'lucide-react';
+import {
+  Plus,
+  FileText,
+  AlertCircle,
+  Search,
+  X,
+  CheckCircle,
+  Send,
+  CalendarX,
+  UserX,
+  ArrowUp,
+  ArrowDown,
+  ArrowUpDown,
+} from 'lucide-react';
 
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -12,6 +25,12 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Badge } from '@/components/ui/badge';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { isInvoiceOverdue, getDaysOverdue, formatDaysOverdue } from '@/lib/utils/overdue';
+import {
+  getNextInvoiceSort,
+  parseInvoiceSort,
+  sanitizeInvoiceSortParams,
+  type InvoiceSortColumn,
+} from '@/lib/utils/invoice-sort';
 
 // Animation variants
 const containerVariants = {
@@ -51,7 +70,15 @@ import { InvoiceStatusBadge } from '@/components/invoices/invoice-status-badge';
 import { PaginationControls } from '@/components/invoices/pagination-controls';
 import { MarkAsPaidDialog } from '@/components/invoices/mark-as-paid-dialog';
 import { SendInvoiceDialog } from '@/components/invoices/send-invoice-dialog';
+import { ClientFilter } from '@/components/invoices/client-filter';
+import { useAllClients } from '@/hooks/clients';
+import { sanitizeInvoiceClientId } from '@/lib/validations/invoice-client-filter';
 import { INVOICE_STATUS_OPTIONS, type InvoiceStatus } from '@/lib/types';
+import { formatCalendarDate } from '@/lib/utils/date-format';
+import {
+  sanitizeInvoiceDateRange,
+  validateInvoiceDateRangeInput,
+} from '@/lib/validations/invoice-date-range';
 
 type StatusFilterValue = InvoiceStatus | 'all';
 
@@ -87,15 +114,6 @@ function formatCurrency(amount: number): string {
   }).format(amount);
 }
 
-function formatDate(dateString: string | null): string {
-  if (!dateString) return '-';
-  return new Date(dateString).toLocaleDateString('en-US', {
-    day: '2-digit',
-    month: 'short',
-    year: 'numeric',
-  });
-}
-
 function InvoicesPageContent() {
   const router = useRouter();
   const pathname = usePathname();
@@ -105,6 +123,26 @@ function InvoicesPageContent() {
   const statusFilter = parseStatusParam(searchParams.get('status'));
   const urlSearch = searchParams.get('q') ?? '';
   const currentPage = parsePageParam(searchParams.get('page'));
+  const rawSortBy = searchParams.get('sortBy');
+  const rawSortOrder = searchParams.get('sortOrder');
+  const sort = parseInvoiceSort(rawSortBy, rawSortOrder);
+  const rawDateFrom = searchParams.get('dateFrom');
+  const rawDateTo = searchParams.get('dateTo');
+  const { dateFrom: urlDateFrom, dateTo: urlDateTo } = sanitizeInvoiceDateRange(rawDateFrom, rawDateTo);
+  const urlDateFromValue = urlDateFrom ?? '';
+  const urlDateToValue = urlDateTo ?? '';
+  const rawClientId = searchParams.get('clientId');
+  const urlClientId = sanitizeInvoiceClientId(rawClientId);
+
+  const [dateFromInput, setDateFromInput] = useState<string>(urlDateFromValue);
+  const [dateToInput, setDateToInput] = useState<string>(urlDateToValue);
+  const [dateRangeError, setDateRangeError] = useState<string | null>(null);
+
+  useEffect(() => {
+    setDateFromInput(urlDateFromValue);
+    setDateToInput(urlDateToValue);
+    setDateRangeError(null);
+  }, [urlDateFromValue, urlDateToValue]);
 
   // Local state mirrors the search input so typing is responsive; URL is
   // updated on debounce to keep the source of truth stable and shareable.
@@ -159,6 +197,27 @@ function InvoicesPageContent() {
     router.replace(nextUrl, { scroll: false });
   }, [debouncedSearch, urlSearch, buildUrl, router]);
 
+  useEffect(() => {
+    const dirtyFrom = rawDateFrom !== null && rawDateFrom !== urlDateFromValue;
+    const dirtyTo = rawDateTo !== null && rawDateTo !== urlDateToValue;
+    if (!dirtyFrom && !dirtyTo) return;
+    router.replace(
+      buildUrl({ dateFrom: urlDateFromValue || null, dateTo: urlDateToValue || null }),
+      { scroll: false }
+    );
+  }, [rawDateFrom, rawDateTo, urlDateFromValue, urlDateToValue, buildUrl, router]);
+
+  useEffect(() => {
+    if (rawClientId === null || rawClientId === urlClientId) return;
+    router.replace(buildUrl({ clientId: urlClientId ?? null, page: null }), { scroll: false });
+  }, [rawClientId, urlClientId, buildUrl, router]);
+
+  useEffect(() => {
+    const clean = sanitizeInvoiceSortParams(rawSortBy, rawSortOrder);
+    if (clean.sortBy === rawSortBy && clean.sortOrder === rawSortOrder) return;
+    router.replace(buildUrl({ sortBy: clean.sortBy, sortOrder: clean.sortOrder }), { scroll: false });
+  }, [rawSortBy, rawSortOrder, buildUrl, router]);
+
   const {
     data: invoices,
     pagination,
@@ -169,8 +228,13 @@ function InvoicesPageContent() {
   } = useInvoices({
     status: statusFilter === 'all' ? undefined : statusFilter,
     search: debouncedSearch || undefined,
+    dateFrom: urlDateFrom,
+    dateTo: urlDateTo,
+    clientId: urlClientId,
     page: currentPage,
     limit: 20,
+    sortBy: sort?.sortBy,
+    sortOrder: sort?.sortOrder,
   });
 
   const handleTabChange = (value: string) => {
@@ -185,6 +249,70 @@ function InvoicesPageContent() {
   const handleSearchChange = (value: string) => {
     // Only update local state here — the debounced effect above writes to URL.
     setSearchQuery(value);
+  };
+
+  const handleApplyDateRange = () => {
+    const validationError = validateInvoiceDateRangeInput(dateFromInput, dateToInput);
+    if (validationError) {
+      setDateRangeError(validationError);
+      return;
+    }
+    setDateRangeError(null);
+    router.replace(
+      buildUrl({ dateFrom: dateFromInput || null, dateTo: dateToInput || null, page: null }),
+      { scroll: false }
+    );
+  };
+
+  const handleClearDateRange = () => {
+    setDateFromInput('');
+    setDateToInput('');
+    setDateRangeError(null);
+    router.replace(buildUrl({ dateFrom: null, dateTo: null, page: null }), { scroll: false });
+  };
+
+  const {
+    data: allClients,
+    isLoading: isLoadingClients,
+    isError: isClientsError,
+    refetch: refetchClients,
+  } = useAllClients();
+
+  const handleClientSelect = (clientId: string) => {
+    router.replace(buildUrl({ clientId, page: null }), { scroll: false });
+  };
+
+  const handleClearClient = () => {
+    router.replace(buildUrl({ clientId: null, page: null }), { scroll: false });
+  };
+
+  const handleSortChange = (column: InvoiceSortColumn) => {
+    const next = getNextInvoiceSort(sort, column);
+    router.replace(
+      buildUrl({ sortBy: next.sortBy, sortOrder: next.sortOrder, page: null }),
+      { scroll: false }
+    );
+  };
+
+  const renderSortableHead = (column: InvoiceSortColumn, label: string, className?: string) => {
+    const active = sort?.sortBy === column;
+    const Icon = !active ? ArrowUpDown : sort.sortOrder === 'asc' ? ArrowUp : ArrowDown;
+    return (
+      <TableHead
+        className={className}
+        aria-sort={!active ? undefined : sort.sortOrder === 'asc' ? 'ascending' : 'descending'}
+      >
+        <button
+          type="button"
+          onClick={() => handleSortChange(column)}
+          className={`inline-flex items-center gap-1 font-semibold hover:text-foreground ${className?.includes('text-right') ? 'flex-row-reverse' : ''}`}
+          data-testid={`sort-header-${column}`}
+        >
+          {label}
+          <Icon className={`h-3.5 w-3.5 ${active ? '' : 'text-muted-foreground/50'}`} />
+        </button>
+      </TableHead>
+    );
   };
 
   const handlePageChange = (nextPage: number) => {
@@ -211,6 +339,8 @@ function InvoicesPageContent() {
   const tabCounts = STATUS_TABS.map(tab => ({ ...tab, count: getTabCount(tab.value) }));
   const hasSearch = debouncedSearch.trim().length > 0;
   const hasStatusFilter = statusFilter !== 'all';
+  const hasDateRange = Boolean(urlDateFrom || urlDateTo);
+  const hasClientFilter = Boolean(urlClientId);
 
   return (
     <motion.div
@@ -291,6 +421,72 @@ function InvoicesPageContent() {
         </div>
       </motion.div>
 
+      {/* Issue date range */}
+      <motion.div variants={itemVariants}>
+        <div className="space-y-2" data-testid="date-range-filter">
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-end">
+            <div className="space-y-1">
+              <label htmlFor="invoice-date-from" className="text-sm font-medium">
+                Desde
+              </label>
+              <Input
+                id="invoice-date-from"
+                type="date"
+                value={dateFromInput}
+                onChange={e => setDateFromInput(e.target.value)}
+                aria-invalid={dateRangeError ? true : undefined}
+                data-testid="date-from-input"
+              />
+            </div>
+            <div className="space-y-1">
+              <label htmlFor="invoice-date-to" className="text-sm font-medium">
+                Hasta
+              </label>
+              <Input
+                id="invoice-date-to"
+                type="date"
+                value={dateToInput}
+                onChange={e => setDateToInput(e.target.value)}
+                aria-invalid={dateRangeError ? true : undefined}
+                data-testid="date-to-input"
+              />
+            </div>
+            <Button type="button" onClick={handleApplyDateRange} data-testid="date-range-apply-button">
+              Aplicar
+            </Button>
+            {(hasDateRange || dateFromInput || dateToInput) && (
+              <Button
+                type="button"
+                variant="outline"
+                onClick={handleClearDateRange}
+                data-testid="date-range-clear-button"
+              >
+                <X className="mr-2 h-4 w-4" />
+                Limpiar fechas
+              </Button>
+            )}
+          </div>
+          {dateRangeError && (
+            <p className="text-sm text-destructive" role="alert" data-testid="date-range-error">
+              {dateRangeError}
+            </p>
+          )}
+        </div>
+      </motion.div>
+
+      {/* Client filter */}
+      <motion.div variants={itemVariants}>
+        <ClientFilter
+          value={urlClientId}
+          clients={allClients ?? []}
+          isLoading={isLoadingClients}
+          isError={isClientsError}
+          onSelect={handleClientSelect}
+          onClear={handleClearClient}
+          onRetry={() => refetchClients()}
+        />
+      </motion.div>
+
       {/* Content */}
       <motion.div variants={itemVariants}>
       <Card className="card-elevated border-border/50">
@@ -337,20 +533,46 @@ function InvoicesPageContent() {
           )}
 
           {/* Empty state */}
-          {!isLoading && !isError && invoices.length === 0 && (
+          {!isLoading && !isError && invoices.length === 0 && (pagination?.total ?? 0) === 0 && (
             <div
               className="flex flex-col items-center justify-center py-12 text-center"
-              data-testid={hasSearch ? 'invoice-no-results-state' : 'invoice-empty-state'}
+              data-testid={
+                hasDateRange
+                  ? 'invoice-date-range-empty-state'
+                  : hasSearch
+                    ? 'invoice-no-results-state'
+                    : hasClientFilter
+                      ? 'invoice-client-empty-state'
+                      : 'invoice-empty-state'
+              }
             >
               <div className="flex h-16 w-16 items-center justify-center rounded-full bg-muted mb-4">
-                {hasSearch ? (
+                {hasDateRange ? (
+                  <CalendarX className="h-8 w-8 text-muted-foreground" />
+                ) : hasSearch ? (
                   <Search className="h-8 w-8 text-muted-foreground" />
+                ) : hasClientFilter ? (
+                  <UserX className="h-8 w-8 text-muted-foreground" />
                 ) : (
                   <FileText className="h-8 w-8 text-muted-foreground" />
                 )}
               </div>
 
-              {hasSearch ? (
+              {hasDateRange ? (
+                <>
+                  <h3 className="text-lg font-medium">No hay facturas en este rango de fechas</h3>
+                  <p className="text-muted-foreground max-w-md mb-4">
+                    Prueba con otro rango o revisa los demás filtros.
+                  </p>
+                  <Button
+                    variant="outline"
+                    onClick={handleClearDateRange}
+                    data-testid="invoice-clear-date-range-button"
+                  >
+                    Limpiar fechas
+                  </Button>
+                </>
+              ) : hasSearch ? (
                 <>
                   <h3 className="text-lg font-medium">No se encontraron facturas</h3>
                   <p className="text-muted-foreground max-w-md mb-4">
@@ -366,6 +588,20 @@ function InvoicesPageContent() {
                     data-testid="invoice-clear-search-button"
                   >
                     Limpiar búsqueda
+                  </Button>
+                </>
+              ) : hasClientFilter ? (
+                <>
+                  <h3 className="text-lg font-medium">No hay facturas para este cliente</h3>
+                  <p className="text-muted-foreground max-w-md mb-4">
+                    Prueba con otro cliente o revisa los demás filtros.
+                  </p>
+                  <Button
+                    variant="outline"
+                    onClick={handleClearClient}
+                    data-testid="invoice-clear-client-button"
+                  >
+                    Limpiar cliente
                   </Button>
                 </>
               ) : hasStatusFilter ? (
@@ -401,7 +637,7 @@ function InvoicesPageContent() {
           )}
 
           {/* Invoices table */}
-          {!isLoading && !isError && invoices.length > 0 && (
+          {!isLoading && !isError && (invoices.length > 0 || (pagination?.total ?? 0) > 0) && (
             <>
               <div className="rounded-lg border border-border/50 overflow-hidden" data-testid="invoice-list">
                 <Table>
@@ -410,9 +646,9 @@ function InvoicesPageContent() {
                       <TableHead className="font-semibold">Número</TableHead>
                       <TableHead className="font-semibold">Cliente</TableHead>
                       <TableHead className="font-semibold">Estado</TableHead>
-                      <TableHead className="text-right font-semibold">Total</TableHead>
-                      <TableHead className="font-semibold">Fecha</TableHead>
-                      <TableHead className="font-semibold">Vencimiento</TableHead>
+                      {renderSortableHead('total', 'Total', 'text-right')}
+                      {renderSortableHead('issue_date', 'Fecha')}
+                      {renderSortableHead('due_date', 'Vencimiento')}
                       <TableHead className="font-semibold w-[80px]">Acción</TableHead>
                     </TableRow>
                   </TableHeader>
@@ -466,10 +702,10 @@ function InvoicesPageContent() {
                           {formatCurrency(invoice.total ?? 0)}
                         </TableCell>
                         <TableCell className="text-muted-foreground">
-                          {formatDate(invoice.issue_date)}
+                          {formatCalendarDate(invoice.issue_date)}
                         </TableCell>
                         <TableCell className="text-muted-foreground">
-                          {formatDate(invoice.due_date)}
+                          {formatCalendarDate(invoice.due_date)}
                         </TableCell>
                         <TableCell>
                           {invoice.status === 'draft' && (

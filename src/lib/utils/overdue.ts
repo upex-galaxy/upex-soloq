@@ -21,39 +21,75 @@ export type OverdueInvoiceShape = {
   created_at?: string | null;
 };
 
+const MS_PER_DAY = 24 * 60 * 60 * 1000;
+const ISO_DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
+
+export function isIsoDate(value: string | null | undefined): value is string {
+  if (!value || !ISO_DATE_PATTERN.test(value)) return false;
+  const [y, m, d] = value.split('-').map(Number);
+  const parsed = new Date(Date.UTC(y, m - 1, d));
+  return parsed.getUTCFullYear() === y && parsed.getUTCMonth() === m - 1 && parsed.getUTCDate() === d;
+}
+
+export function calendarDate(now: Date = new Date()): string {
+  const y = now.getFullYear();
+  const m = String(now.getMonth() + 1).padStart(2, '0');
+  const d = String(now.getDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
+}
+
+export function utcCalendarDate(now: Date = new Date()): string {
+  return now.toISOString().slice(0, 10);
+}
+
+function dayNumber(isoDate: string): number {
+  const [y, m, d] = isoDate.slice(0, 10).split('-').map(Number);
+  return Math.round(Date.UTC(y, m - 1, d) / MS_PER_DAY);
+}
+
+export function resolveClientToday(candidate: unknown, now: Date = new Date()): string {
+  const utc = utcCalendarDate(now);
+  if (typeof candidate !== 'string' || !isIsoDate(candidate)) return utc;
+  return Math.abs(dayNumber(candidate) - dayNumber(utc)) > 1 ? utc : candidate;
+}
+
+export function revertedInvoiceStatus(dueDate: string | null, today: string): 'sent' | 'overdue' {
+  return isInvoiceOverdue('sent', dueDate, today) ? 'overdue' : 'sent';
+}
+
 /**
  * Check if an invoice is overdue based on status and due date (client-safe).
+ * `today` is a YYYY-MM-DD calendar date; it defaults to the machine's local day.
  */
-export function isInvoiceOverdue(status: string | null, dueDate: string | null): boolean {
+export function isInvoiceOverdue(
+  status: string | null,
+  dueDate: string | null,
+  today: string = calendarDate()
+): boolean {
   if (status === 'overdue') return true;
   if (status !== 'sent' || !dueDate) return false;
-  const today = new Date();
-  today.setHours(0, 0, 0, 0);
-  const due = new Date(dueDate);
-  due.setHours(0, 0, 0, 0);
-  return due < today;
+  return dueDate.slice(0, 10) < today;
 }
 
 /**
  * Get the number of days an invoice is overdue
  * Returns 0 if not overdue
  */
-export function getDaysOverdue(dueDate: string | null): number {
+export function getDaysOverdue(dueDate: string | null, today: string = calendarDate()): number {
   if (!dueDate) return 0;
-  const today = new Date();
-  today.setHours(0, 0, 0, 0);
-  const due = new Date(dueDate);
-  due.setHours(0, 0, 0, 0);
-  const diff = today.getTime() - due.getTime();
-  return Math.max(0, Math.floor(diff / (1000 * 60 * 60 * 24)));
+  return Math.max(0, dayNumber(today) - dayNumber(dueDate));
 }
 
 /**
  * Get the effective display status for an invoice
  * Returns 'overdue' for sent invoices past due date
  */
-export function getEffectiveStatus(status: string | null, dueDate: string | null): string {
-  if (isInvoiceOverdue(status, dueDate)) return 'overdue';
+export function getEffectiveStatus(
+  status: string | null,
+  dueDate: string | null,
+  today: string = calendarDate()
+): string {
+  if (isInvoiceOverdue(status, dueDate, today)) return 'overdue';
   return status || 'draft';
 }
 
@@ -74,11 +110,7 @@ export function formatDaysOverdue(days: number): string {
  * Matches how `due_date` (a DATE column) is compared in Postgres.
  */
 export function todayIsoDate(): string {
-  const now = new Date();
-  const y = now.getFullYear();
-  const m = String(now.getMonth() + 1).padStart(2, '0');
-  const d = String(now.getDate()).padStart(2, '0');
-  return `${y}-${m}-${d}`;
+  return calendarDate();
 }
 
 /**
@@ -135,14 +167,7 @@ export function urgencyScore(invoice: OverdueInvoiceShape): number {
 
   // Tier 2: sent but not yet overdue — rank by nearness to due_date
   if (status === 'sent' && dueDate) {
-    const today = new Date();
-    today.setHours(0, 0, 0, 0);
-    const due = new Date(dueDate);
-    due.setHours(0, 0, 0, 0);
-    const daysUntilDue = Math.max(
-      0,
-      Math.floor((due.getTime() - today.getTime()) / (1000 * 60 * 60 * 24))
-    );
+    const daysUntilDue = Math.max(0, dayNumber(dueDate) - dayNumber(calendarDate()));
     // 500_000 base, subtract days so closer dates score higher
     return 500_000 - daysUntilDue;
   }

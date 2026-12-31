@@ -2,6 +2,7 @@ import { describe, expect, it } from 'bun:test';
 import {
   getDisplayedReminderValues,
   getProGate,
+  isLockedSelectKey,
   overdueNoticeText,
   resolvePlanState,
   type PlanState,
@@ -150,5 +151,21 @@ describe('getDisplayedReminderValues', () => {
     expect(
       getDisplayedReminderValues('pro', { enabled: null, frequency_days: null, max_reminders: null })
     ).toEqual(defaults);
+  });
+});
+
+describe('isLockedSelectKey', () => {
+  it.each(['Enter', ' ', '5', 'a', 'ArrowUp', 'ArrowDown', 'Backspace', 'Delete'])('selects on %p', key => {
+    expect(isLockedSelectKey({ key })).toBe(true);
+  });
+
+  it.each(['Tab', 'Escape', 'Shift', 'Control', 'Alt', 'Meta'])('does not select on %p', key => {
+    expect(isLockedSelectKey({ key })).toBe(false);
+  });
+
+  it('keeps Shift+Tab and browser shortcuts out', () => {
+    expect(isLockedSelectKey({ key: 'Tab', ctrlKey: false })).toBe(false);
+    expect(isLockedSelectKey({ key: 'c', ctrlKey: true })).toBe(false);
+    expect(isLockedSelectKey({ key: 'r', metaKey: true })).toBe(false);
   });
 });

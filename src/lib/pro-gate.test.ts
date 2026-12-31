@@ -159,7 +159,7 @@ describe('isLockedSelectKey', () => {
     expect(isLockedSelectKey({ key })).toBe(true);
   });
 
-  it.each(['Tab', 'Escape', 'Shift', 'Control', 'Alt', 'Meta'])('does not select on %p', key => {
+  it.each(['Tab', 'Escape', 'Shift', 'Control', 'Alt', 'Meta', 'F5', 'F12'])('does not select on %p', key => {
     expect(isLockedSelectKey({ key })).toBe(false);
   });
 

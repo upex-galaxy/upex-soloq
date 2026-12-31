@@ -64,7 +64,7 @@ const NON_SELECTING_KEYS = new Set(['Tab', 'Escape', 'Shift', 'Control', 'Alt', 
 
 export function isLockedSelectKey({ key, ctrlKey, metaKey, altKey }: KeyLike): boolean {
   if (ctrlKey || metaKey || altKey) return false;
-  return !NON_SELECTING_KEYS.has(key);
+  return !NON_SELECTING_KEYS.has(key) && !/^F\d{1,2}$/.test(key);
 }
 
 export function overdueNoticeText(count: number): string {

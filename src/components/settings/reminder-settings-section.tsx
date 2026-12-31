@@ -24,6 +24,7 @@ import {
   PRO_TOOLTIP,
   SUBSCRIPTION_LINK,
   getDisplayedReminderValues,
+  isLockedSelectKey,
 } from '@/lib/pro-gate';
 import {
   LOAD_FAILED_MESSAGE,
@@ -103,6 +104,12 @@ export function ReminderSettingsSection() {
   function onLockedInteraction() {
     if (gate.selectAction === 'upgrade_prompt') openUpgradePrompt();
     if (gate.selectAction === 'payment_pending') setPaymentNoticeOpen(true);
+  }
+
+  function onLockedKeyDown(event: React.KeyboardEvent<HTMLInputElement>) {
+    if (!locked || !isLockedSelectKey(event.nativeEvent)) return;
+    event.preventDefault();
+    onLockedInteraction();
   }
 
   function updateDraft(patch: Partial<Draft>) {
@@ -289,6 +296,7 @@ export function ReminderSettingsSection() {
                       aria-describedby={fieldErrors.frequency ? 'reminders_frequency_error' : undefined}
                       data-testid="reminders_frequency"
                       onClick={() => locked && onLockedInteraction()}
+                      onKeyDown={onLockedKeyDown}
                       onChange={event => updateDraft({ frequency: event.target.value })}
                     />
                   </LockedHint>
@@ -324,6 +332,7 @@ export function ReminderSettingsSection() {
                       aria-describedby={fieldErrors.maxReminders ? 'reminders_max_error' : undefined}
                       data-testid="reminders_max"
                       onClick={() => locked && onLockedInteraction()}
+                      onKeyDown={onLockedKeyDown}
                       onChange={event => updateDraft({ maxReminders: event.target.value })}
                     />
                   </LockedHint>

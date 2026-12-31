@@ -53,6 +53,20 @@ export function getProGate(state: PlanState): ProGate {
   };
 }
 
+interface KeyLike {
+  key: string;
+  ctrlKey?: boolean;
+  metaKey?: boolean;
+  altKey?: boolean;
+}
+
+const NON_SELECTING_KEYS = new Set(['Tab', 'Escape', 'Shift', 'Control', 'Alt', 'Meta', 'CapsLock', 'ContextMenu']);
+
+export function isLockedSelectKey({ key, ctrlKey, metaKey, altKey }: KeyLike): boolean {
+  if (ctrlKey || metaKey || altKey) return false;
+  return !NON_SELECTING_KEYS.has(key) && !/^F\d{1,2}$/.test(key);
+}
+
 export function overdueNoticeText(count: number): string {
   const noun = count === 1 ? 'factura vencida' : 'facturas vencidas';
   return `Tienes ${count} ${noun}. Mejora a Pro para recordatorios automáticos`;

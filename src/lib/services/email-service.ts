@@ -373,3 +373,158 @@ export async function sendInvoiceEmail(
     };
   }
 }
+
+export interface SendReminderEmailParams extends SendInvoiceEmailParams {
+  /** Address that receives the client's reply */
+  replyTo: string;
+}
+
+export type SendReminderEmailResult =
+  | { status: 'sent'; messageId?: string }
+  | { status: 'failed'; error: string; code: string }
+  | { status: 'unknown'; error: string };
+
+const REMINDER_SUBJECT_PREFIX = 'Recordatorio de pago: factura';
+
+export function buildReminderSubject(invoiceNumber: string, businessName: string): string {
+  return `${REMINDER_SUBJECT_PREFIX} ${invoiceNumber} - ${businessName}`;
+}
+
+function generateReminderEmailHtml(params: {
+  clientName: string;
+  invoiceNumber: string;
+  total: string;
+  dueDate: string;
+  businessName: string;
+  paymentMethods?: PaymentMethodForEmail[];
+}): string {
+  const { clientName, invoiceNumber, total, dueDate, businessName, paymentMethods } = params;
+  const safeClientName = escapeHtml(clientName);
+  const safeInvoiceNumber = escapeHtml(invoiceNumber);
+  const safeTotal = escapeHtml(total);
+  const safeDueDate = escapeHtml(dueDate);
+  const safeBusinessName = escapeHtml(businessName);
+  const paymentMethodsSection = generatePaymentMethodsSectionHtml(paymentMethods);
+
+  return `
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Recordatorio de la factura ${safeInvoiceNumber}</title>
+</head>
+<body style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif; line-height: 1.6; color: #333; max-width: 600px; margin: 0 auto; padding: 20px;">
+  <div style="background-color: #f9fafb; border-radius: 8px; padding: 32px; margin-bottom: 24px;">
+    <h1 style="color: #6366f1; margin: 0 0 8px 0; font-size: 24px;">${safeBusinessName}</h1>
+    <p style="color: #6b7280; margin: 0; font-size: 14px;">Recordatorio de pago</p>
+  </div>
+
+  <p style="margin-bottom: 16px;">Hola <strong>${safeClientName}</strong>,</p>
+
+  <p style="margin-bottom: 24px;">
+    Te escribimos para recordarte amablemente que la factura <strong>${safeInvoiceNumber}</strong> por un total de <strong>${safeTotal}</strong> venció el <strong>${safeDueDate}</strong> y aún no hemos registrado su pago.
+  </p>
+
+  ${paymentMethodsSection}
+
+  <p style="margin-bottom: 8px;">
+    Adjuntamos nuevamente el PDF de la factura para tu comodidad.
+  </p>
+
+  <p style="margin-bottom: 24px; color: #6b7280; font-size: 14px;">
+    Si ya realizaste el pago, por favor ignora este mensaje y gracias. Si tienes alguna duda, responde a este correo y con gusto te ayudamos.
+  </p>
+
+  <hr style="border: none; border-top: 1px solid #e5e7eb; margin: 24px 0;">
+
+  <p style="color: #9ca3af; font-size: 12px; margin: 0;">
+    Este correo fue enviado desde <strong>${safeBusinessName}</strong> usando SoloQ.
+  </p>
+</body>
+</html>
+  `.trim();
+}
+
+function generateReminderEmailText(params: {
+  clientName: string;
+  invoiceNumber: string;
+  total: string;
+  dueDate: string;
+  businessName: string;
+  paymentMethods?: PaymentMethodForEmail[];
+}): string {
+  const { clientName, invoiceNumber, total, dueDate, businessName, paymentMethods } = params;
+  const paymentMethodsSection = generatePaymentMethodsSectionText(paymentMethods);
+
+  return `
+${businessName}
+Recordatorio de pago
+
+Hola ${clientName},
+
+Te escribimos para recordarte amablemente que la factura ${invoiceNumber} por un total de ${total} venció el ${dueDate} y aún no hemos registrado su pago.
+${paymentMethodsSection}
+Adjuntamos nuevamente el PDF de la factura para tu comodidad.
+
+Si ya realizaste el pago, por favor ignora este mensaje y gracias. Si tienes alguna duda, responde a este correo y con gusto te ayudamos.
+
+---
+Este correo fue enviado desde ${businessName} usando SoloQ.
+  `.trim();
+}
+
+export async function sendReminderEmail(
+  params: SendReminderEmailParams
+): Promise<SendReminderEmailResult> {
+  const { to, replyTo, invoiceNumber, clientName, total, dueDate, pdfBuffer, businessName, paymentMethods } =
+    params;
+
+  const resend = getResendClient();
+  if (!resend) {
+    return { status: 'failed', error: 'Servicio de email no configurado', code: 'RESEND_NOT_CONFIGURED' };
+  }
+  if (!pdfBuffer || pdfBuffer.length === 0) {
+    return { status: 'failed', error: 'El PDF esta vacio', code: 'PDF_EMPTY' };
+  }
+  if (pdfBuffer.length > MAX_ATTACHMENT_SIZE_BYTES) {
+    return { status: 'failed', error: 'El PDF es demasiado grande', code: 'PDF_TOO_LARGE' };
+  }
+
+  const content = { clientName, invoiceNumber, total, dueDate, businessName, paymentMethods };
+
+  try {
+    const { data, error } = await resend.emails.send({
+      from: `${FROM_NAME} <${FROM_EMAIL}>`,
+      to: [to],
+      replyTo,
+      subject: buildReminderSubject(invoiceNumber, businessName),
+      html: generateReminderEmailHtml(content),
+      text: generateReminderEmailText(content),
+      attachments: [
+        {
+          filename: `Invoice-${invoiceNumber}.pdf`,
+          content: pdfBuffer,
+          contentType: 'application/pdf',
+        },
+      ],
+    });
+
+    if (error) {
+      console.error('Resend API error (reminder):', error);
+      return {
+        status: 'failed',
+        error: error.message || 'Error al enviar el email',
+        code: 'EMAIL_SEND_FAILED',
+      };
+    }
+
+    return { status: 'sent', messageId: data?.id };
+  } catch (error) {
+    console.error('Unexpected error sending reminder email:', error);
+    return {
+      status: 'unknown',
+      error: error instanceof Error ? error.message : 'Error inesperado al enviar el email',
+    };
+  }
+}

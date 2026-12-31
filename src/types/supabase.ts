@@ -230,6 +230,53 @@ export type Database = {
           },
         ]
       }
+      invoice_reminder_dispatches: {
+        Row: {
+          created_at: string
+          error_message: string | null
+          id: string
+          invoice_id: string
+          recipient_email: string
+          reserved_on: string
+          resend_message_id: string | null
+          resolved_at: string | null
+          status: string
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          error_message?: string | null
+          id?: string
+          invoice_id: string
+          recipient_email: string
+          reserved_on: string
+          resend_message_id?: string | null
+          resolved_at?: string | null
+          status?: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          error_message?: string | null
+          id?: string
+          invoice_id?: string
+          recipient_email?: string
+          reserved_on?: string
+          resend_message_id?: string | null
+          resolved_at?: string | null
+          status?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "invoice_reminder_dispatches_invoice_id_fkey"
+            columns: ["invoice_id"]
+            isOneToOne: false
+            referencedRelation: "invoices"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       invoices: {
         Row: {
           client_id: string
@@ -545,6 +592,18 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      reserve_invoice_reminder: {
+        Args: { p_invoice_id: string; p_today: string }
+        Returns: string
+      }
+      release_invoice_reminder: {
+        Args: { p_dispatch_id: string; p_error: string }
+        Returns: boolean
+      }
+      confirm_invoice_reminder: {
+        Args: { p_dispatch_id: string; p_message_id: string }
+        Returns: boolean
+      }
       apply_subscription_update: {
         Args: {
           p_cancel_at: string

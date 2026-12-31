@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'bun:test';
 import {
+  applyOverdueFilter,
   calendarDate,
   getDaysOverdue,
   getEffectiveStatus,
@@ -143,5 +144,19 @@ describe('revertedInvoiceStatus', () => {
     const serverNow = new Date('2027-01-16T02:00:00Z');
     const today = resolveClientToday('garbage', serverNow);
     expect(revertedInvoiceStatus('2027-01-15', today)).toBe('overdue');
+  });
+});
+
+describe('applyOverdueFilter', () => {
+  it('matches stored overdue invoices and sent invoices past their due date', () => {
+    const calls: string[] = [];
+    const query = {
+      or(filters: string) {
+        calls.push(filters);
+        return query;
+      },
+    };
+    applyOverdueFilter(query, '2027-01-22');
+    expect(calls).toEqual(['status.eq.overdue,and(status.eq.sent,due_date.lt.2027-01-22)']);
   });
 });

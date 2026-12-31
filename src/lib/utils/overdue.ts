@@ -124,21 +124,20 @@ export const OVERDUE_PG_PREDICATE =
   "(status = 'overdue' OR (status = 'sent' AND due_date < CURRENT_DATE))";
 
 /**
- * Apply a "derived overdue" filter to a PostgREST-style filter builder.
- * Works with the Supabase-js query builder (`.eq`, `.lt` chainable).
+ * Apply an "overdue" filter to a PostgREST-style filter builder: invoices stored
+ * as 'overdue' plus 'sent' invoices whose due_date is before `today`. Both forms
+ * must be matched, as `isInvoiceOverdue` does.
  *
  * Usage:
  *   let q = supabase.from('invoices').select('total').is('deleted_at', null);
- *   q = applyOverdueFilter(q);
+ *   q = applyOverdueFilter(q, utcCalendarDate());
  *   const { data } = await q;
  */
-export function applyOverdueFilter<
-  Q extends {
-    eq: (col: string, val: string) => Q;
-    lt: (col: string, val: string) => Q;
-  },
->(query: Q): Q {
-  return query.eq('status', 'sent').lt('due_date', todayIsoDate());
+export function applyOverdueFilter<Q extends { or: (filters: string) => Q }>(
+  query: Q,
+  today: string = todayIsoDate()
+): Q {
+  return query.or(`status.eq.overdue,and(status.eq.sent,due_date.lt.${today})`);
 }
 
 // =============================================================================

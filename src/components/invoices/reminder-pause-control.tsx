@@ -94,13 +94,13 @@ export function ReminderPauseControl({ invoiceId, invoiceNumber, status }: Remin
   return (
     <div className="flex flex-col gap-3 sm:flex-row sm:items-center" data-testid="reminder-pause-control">
       {view.indicator && (
-        <div className="flex flex-col gap-1" data-testid="reminder-pause-indicator">
+        <div className="flex min-w-0 max-w-full flex-col gap-1" data-testid="reminder-pause-indicator">
           <Badge variant="secondary" className="gap-1">
             <BellOff aria-hidden="true" />
             {PAUSED_INDICATOR_LABEL}
           </Badge>
           {savedNote && (
-            <p className="text-sm text-muted-foreground whitespace-pre-wrap" data-testid="reminder-pause-note">
+            <p className="text-sm text-muted-foreground whitespace-pre-wrap wrap-anywhere" data-testid="reminder-pause-note">
               {savedNote}
             </p>
           )}
@@ -139,18 +139,19 @@ export function ReminderPauseControl({ invoiceId, invoiceNumber, status }: Remin
               reanudes. Tu cliente no verá la nota.
             </AlertDialogDescription>
           </AlertDialogHeader>
-          <div className="space-y-2">
+          <div className="min-w-0 space-y-2">
             <Label htmlFor="pause-note">Nota privada (opcional)</Label>
             <TextareaWithCounter
               id="pause-note"
               maxLength={PAUSE_NOTE_MAX_LENGTH}
               value={note}
+              className="field-sizing-fixed min-h-24 resize-y wrap-anywhere"
               onChange={event => setNote(event.target.value)}
               placeholder="Por ejemplo: cliente de vacaciones hasta el 15/3"
               data-testid="pause-note-input"
             />
             {error && (
-              <p role="alert" className="text-sm text-destructive" data-testid="pause-error">
+              <p role="alert" className="text-sm text-destructive wrap-anywhere" data-testid="pause-error">
                 {error}
               </p>
             )}

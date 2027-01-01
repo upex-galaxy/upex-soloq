@@ -51,8 +51,12 @@
         "ReminderJobDeps",
         "ReminderJobInput",
         "ReminderJobResult",
+        "ReminderPauseDeps",
+        "ReminderPauseResult",
         "ReminderSaveDeps",
         "ReminderSaveResult",
+        "pauseInvoiceReminders",
+        "resumeInvoiceReminders",
         "runReminderJob",
         "saveReminderSettings"
       ]

@@ -194,9 +194,10 @@ async function processUser(
     afterId = page[page.length - 1].id;
 
     const ids = page.map((record) => record.id);
-    const [lastDates, paid] = await Promise.all([
+    const [lastDates, paid, paused] = await Promise.all([
       store.lastReminderDates(ids),
       store.invoicesWithActivePayment(ids),
+      store.pausedInvoiceIds(ids),
     ]);
 
     for (const record of page) {
@@ -211,6 +212,7 @@ async function processUser(
           deletedAt: record.deletedAt,
           reminderCount: record.reminderCount,
           hasActivePayment: paid.has(record.id),
+          paused: paused.has(record.id),
           clientActive: record.clientActive,
         },
         lastReminderOn: lastDates.get(record.id) ?? null,

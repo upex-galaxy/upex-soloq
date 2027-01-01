@@ -10,6 +10,7 @@ export type ReminderSkipReason =
   | 'not_overdue'
   | 'client_unavailable'
   | 'paid'
+  | 'paused'
   | 'max_reached'
   | 'too_soon';
 
@@ -32,6 +33,7 @@ export interface ReminderDecisionInput {
     deletedAt: string | null;
     reminderCount: number | null;
     hasActivePayment: boolean;
+    paused: boolean;
     clientActive: boolean;
   };
   lastReminderOn: string | null;
@@ -57,6 +59,7 @@ export function evaluateReminder(input: ReminderDecisionInput): ReminderDecision
   if (invoice.deletedAt) return skip('invoice_status');
   if (invoice.status !== 'sent' && invoice.status !== 'overdue') return skip('invoice_status');
   if (invoice.hasActivePayment) return skip('paid');
+  if (invoice.paused) return skip('paused');
   if (!(invoice.dueDate.slice(0, 10) < today)) return skip('not_overdue');
   if (!invoice.clientActive) return skip('client_unavailable');
   if ((invoice.reminderCount ?? 0) >= maxReminders) return skip('max_reached');

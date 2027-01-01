@@ -65,6 +65,8 @@ import {
 } from '@/components/ui/table';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useInvoices, useDashboardSummary } from '@/hooks/invoices';
+import { useInvoiceReminderPauses } from '@/hooks/reminders';
+import { PAUSED_INDICATOR_LABEL } from '@/lib/invoice-reminder-pause';
 import { useDebounce } from '@/hooks/use-debounce';
 import { InvoiceStatusBadge } from '@/components/invoices/invoice-status-badge';
 import { PaginationControls } from '@/components/invoices/pagination-controls';
@@ -236,6 +238,7 @@ function InvoicesPageContent() {
     sortBy: sort?.sortBy,
     sortOrder: sort?.sortOrder,
   });
+  const { data: pausedInvoices } = useInvoiceReminderPauses();
 
   const handleTabChange = (value: string) => {
     const next = parseStatusParam(value);
@@ -696,6 +699,15 @@ function InvoicesPageContent() {
                                 {formatDaysOverdue(daysOverdue)}
                               </span>
                             )}
+                            {(effectiveStatus === 'sent' || effectiveStatus === 'overdue') &&
+                              pausedInvoices?.has(invoice.id) && (
+                                <span
+                                  className="text-xs text-muted-foreground"
+                                  data-testid={`reminders-paused-${invoice.id}`}
+                                >
+                                  {PAUSED_INDICATOR_LABEL}
+                                </span>
+                              )}
                           </div>
                         </TableCell>
                         <TableCell className="text-right font-medium">

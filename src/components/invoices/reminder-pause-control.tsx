@@ -33,6 +33,7 @@ import {
   RESUMED_MESSAGE,
   RESUME_ACTION_LABEL,
   resolvePauseView,
+  shouldRenderPauseControl,
 } from '@/lib/invoice-reminder-pause';
 
 interface ReminderPauseControlProps {
@@ -60,7 +61,7 @@ export function ReminderPauseControl({ invoiceId, invoiceNumber, status }: Remin
     paused,
   });
 
-  if (!view.indicator && view.action === 'none') return null;
+  if (!shouldRenderPauseControl(view, open)) return null;
 
   const busy = pause.isPending || resume.isPending;
 

@@ -65,3 +65,7 @@ export function resolvePauseView({ hasPro, remindersOn, status, paused }: PauseV
 export function storedNoteMatches(requested: string | null, stored: string | null): boolean {
   return (requested ?? null) === (stored ?? null);
 }
+
+export function shouldRenderPauseControl(view: PauseView, dialogOpen: boolean): boolean {
+  return dialogOpen || view.indicator || view.action !== 'none';
+}

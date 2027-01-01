@@ -3,6 +3,7 @@ import {
   NOTE_TOO_LONG_MESSAGE,
   normalizePauseNote,
   resolvePauseView,
+  shouldRenderPauseControl,
   storedNoteMatches,
   type PauseViewInput,
 } from './invoice-reminder-pause';
@@ -78,5 +79,24 @@ describe('storedNoteMatches (SQ-664)', () => {
     expect(storedNoteMatches('Segunda nota', 'Primera nota')).toBe(false);
     expect(storedNoteMatches('Nota', null)).toBe(false);
     expect(storedNoteMatches(null, 'Nota')).toBe(false);
+  });
+});
+
+describe('shouldRenderPauseControl (SQ-662)', () => {
+  it('keeps the dialog rendered while it is open even when the plan reload leaves nothing to offer', () => {
+    const none = resolvePauseView({ ...base, hasPro: false });
+    expect(none).toEqual({ indicator: false, action: 'none' });
+    expect(shouldRenderPauseControl(none, true)).toBe(true);
+    expect(shouldRenderPauseControl(none, false)).toBe(false);
+  });
+
+  it('keeps it rendered after the invoice is marked as paid while the dialog is open', () => {
+    const paid = resolvePauseView({ ...base, status: 'paid' });
+    expect(shouldRenderPauseControl(paid, true)).toBe(true);
+  });
+
+  it('renders for any visible indicator or action', () => {
+    expect(shouldRenderPauseControl(resolvePauseView(base), false)).toBe(true);
+    expect(shouldRenderPauseControl(resolvePauseView({ ...base, paused: true }), false)).toBe(true);
   });
 });

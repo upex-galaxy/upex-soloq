@@ -3,6 +3,7 @@ import {
   NOTE_TOO_LONG_MESSAGE,
   normalizePauseNote,
   resolvePauseView,
+  storedNoteMatches,
   type PauseViewInput,
 } from './invoice-reminder-pause';
 
@@ -64,5 +65,18 @@ describe('normalizePauseNote (AC2, AC18, B6)', () => {
 
   it('rejects a note that is not text', () => {
     expect(normalizePauseNote(42).ok).toBe(false);
+  });
+});
+
+describe('storedNoteMatches (SQ-664)', () => {
+  it('matches equal notes and two missing notes', () => {
+    expect(storedNoteMatches('Nota', 'Nota')).toBe(true);
+    expect(storedNoteMatches(null, null)).toBe(true);
+  });
+
+  it('does not match different notes or a note against none', () => {
+    expect(storedNoteMatches('Segunda nota', 'Primera nota')).toBe(false);
+    expect(storedNoteMatches('Nota', null)).toBe(false);
+    expect(storedNoteMatches(null, 'Nota')).toBe(false);
   });
 });

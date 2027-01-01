@@ -56,6 +56,9 @@ function useChange(run: (input: PauseInput) => Promise<PauseOutcome>) {
       if (code === 'pro_required' || code === 'payment_pending') {
         await queryClient.invalidateQueries({ queryKey: ['subscription'] });
       }
+      if (code === 'already_paused') {
+        await queryClient.invalidateQueries({ queryKey: PAUSES_QUERY_KEY });
+      }
       if (code === 'invoice_status' || code === 'not_found') {
         await queryClient.invalidateQueries({ queryKey: ['invoice'] });
         await queryClient.invalidateQueries({ queryKey: ['invoices'] });

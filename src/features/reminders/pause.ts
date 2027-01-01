@@ -6,9 +6,11 @@ import { PAYMENT_PENDING_LINK_LABEL, PAYMENT_PENDING_MESSAGE, PLAN_UNKNOWN_MESSA
 import { getSubscriptionView } from '@/lib/subscription';
 import { PRO_REQUIRED_MESSAGE, SAVE_FAILED_MESSAGE } from '@/lib/reminder-settings';
 import {
+  ALREADY_PAUSED_MESSAGE,
   PAUSE_NOT_FOUND_MESSAGE,
   PAUSE_STATUS_MESSAGE,
   normalizePauseNote,
+  storedNoteMatches,
   type PauseResponse,
 } from '@/lib/invoice-reminder-pause';
 
@@ -116,6 +118,19 @@ export async function pauseInvoiceReminders(
       p_note: note.note,
     });
     if (error) return mapDatabaseError(error);
+
+    const { data: stored, error: readError } = await checked.supabase
+      .from('invoice_reminder_pauses')
+      .select('note')
+      .eq('invoice_id', input.invoiceId)
+      .maybeSingle();
+    if (readError || !stored) {
+      console.error('Error reading back the reminder pause:', readError);
+      return saveFailed();
+    }
+    if (!storedNoteMatches(note.note, stored.note)) {
+      return { status: 409, body: { code: 'already_paused', error: ALREADY_PAUSED_MESSAGE } };
+    }
     return ok();
   } catch (error) {
     console.error('Unexpected error pausing invoice reminders:', error);

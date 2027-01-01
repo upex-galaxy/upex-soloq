@@ -2,7 +2,7 @@ import { describe, expect, it } from 'bun:test';
 import type { SubscriptionSnapshot } from '@/adapters/billing';
 import { PAYMENT_PENDING_MESSAGE, PLAN_UNKNOWN_MESSAGE } from '@/lib/pro-gate';
 import { PRO_REQUIRED_MESSAGE, SAVE_FAILED_MESSAGE } from '@/lib/reminder-settings';
-import { NOTE_TOO_LONG_MESSAGE, PAUSE_STATUS_MESSAGE } from '@/lib/invoice-reminder-pause';
+import { ALREADY_PAUSED_MESSAGE, NOTE_TOO_LONG_MESSAGE, PAUSE_STATUS_MESSAGE } from '@/lib/invoice-reminder-pause';
 import { pauseInvoiceReminders, resumeInvoiceReminders, type ReminderPauseDeps } from './pause';
 
 const USER_ID = '11111111-1111-4111-8111-111111111111';
@@ -28,10 +28,14 @@ interface Options {
   snapshotError?: unknown;
   rpcError?: { message: string } | null;
   rpcThrows?: boolean;
+  storedNote?: string | null;
+  storedMissing?: boolean;
+  readError?: { message: string } | null;
 }
 
 function build(options: Options = {}) {
   const calls: { name: string; args: Record<string, unknown> }[] = [];
+  let lastRequested: string | null = null;
   const user = options.user === undefined ? { id: USER_ID } : options.user;
   const deps: ReminderPauseDeps = {
     getSupabase: async () =>
@@ -40,8 +44,21 @@ function build(options: Options = {}) {
         rpc: async (name: string, args: Record<string, unknown>) => {
           calls.push({ name, args });
           if (options.rpcThrows) throw new Error('network down');
+          if (name === 'pause_invoice_reminders' && !options.rpcError) lastRequested = args.p_note as string | null;
           return { data: null, error: options.rpcError ?? null };
         },
+        from: () => ({
+          select: () => ({
+            eq: () => ({
+              maybeSingle: async () => {
+                if (options.readError) return { data: null, error: options.readError };
+                if (options.storedMissing) return { data: null, error: null };
+                const note = options.storedNote === undefined ? lastRequested : options.storedNote;
+                return { data: { note }, error: null };
+              },
+            }),
+          }),
+        }),
       }) as never,
     findSnapshot: async () => ({
       snapshot: options.snapshot === undefined ? snapshot() : options.snapshot,
@@ -134,6 +151,32 @@ describe('pauseInvoiceReminders', () => {
     const { result, calls } = await pause({ snapshotError: new Error('db down') });
     expect(result).toEqual({ status: 503, body: { code: 'plan_unknown', error: PLAN_UNKNOWN_MESSAGE } });
     expect(calls).toHaveLength(0);
+  });
+
+  it('SQ-664 answers 409 already_paused when the stored note differs from the requested one', async () => {
+    const { result } = await pause({ storedNote: 'Primera nota' }, { body: { note: 'Segunda nota' } });
+    expect(result).toEqual({ status: 409, body: { code: 'already_paused', error: ALREADY_PAUSED_MESSAGE } });
+    expect(ALREADY_PAUSED_MESSAGE).toBe(
+      'Los recordatorios de esta factura ya estaban pausados. Reanúdalos para cambiar la nota.'
+    );
+  });
+
+  it('SQ-664 answers 409 when the stored pause has no note and a note was requested, and the reverse', async () => {
+    expect((await pause({ storedNote: null }, { body: { note: 'Nueva' } })).result.status).toBe(409);
+    expect((await pause({ storedNote: 'Vieja' }, { body: {} })).result.status).toBe(409);
+  });
+
+  it('SQ-664 keeps the same note twice as a success', async () => {
+    const { result } = await pause({ storedNote: 'Misma nota' }, { body: { note: 'Misma nota' } });
+    expect(result.status).toBe(200);
+    expect((await pause({ storedNote: null }, { body: {} })).result.status).toBe(200);
+  });
+
+  it('SQ-664 does not report success when the stored pause cannot be read back', async () => {
+    const missing = await pause({ storedMissing: true }, { body: { note: 'x' } });
+    expect(missing.result).toEqual({ status: 500, body: { code: 'save_failed', error: SAVE_FAILED_MESSAGE } });
+    const failed = await pause({ readError: { message: 'boom' } }, { body: { note: 'x' } });
+    expect(failed.result.status).toBe(500);
   });
 
   it('AC9 maps a database refusal for Pro access that ended in between', async () => {

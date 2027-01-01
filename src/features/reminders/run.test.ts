@@ -295,3 +295,115 @@ describe('runInvoiceReminders outside production (AC20, I8)', () => {
     expect(w.touchedUsers.size).toBe(0);
   });
 });
+
+describe('paused invoices (SQ-62)', () => {
+  it('AC3 skips only the paused invoice and leaves its count untouched', async () => {
+    const w = world({
+      invoices: [
+        invoice({ id: 'a1', number: 'INV-2027-0042', count: 1, paused: true }),
+        invoice({ id: 'a2', number: 'INV-2027-0043' }),
+      ],
+    });
+    const h = harness(w);
+    const summary = await runInvoiceReminders(production, h.deps);
+
+    expect(summary.sent).toBe(1);
+    expect(h.sent.map((m) => m.invoiceNumber)).toEqual(['INV-2027-0043']);
+    expect(w.invoices[0].count).toBe(1);
+    expect(w.dispatches.every((d) => d.invoiceId !== 'a1')).toBe(true);
+  });
+
+  it('I2 the reservation itself refuses a paused invoice', async () => {
+    const w = world({ invoices: [invoice({ id: 'a1', paused: true })] });
+    const h = harness(w);
+    expect(await h.deps.store.reserve({ invoiceId: 'a1', today: '2027-01-22' })).toBeNull();
+    expect(w.invoices[0].count).toBe(0);
+  });
+
+  it('AC4 and B2 sends exactly one reminder after a long pause and keeps the frequency after it', async () => {
+    const w = world({
+      invoices: [invoice({ id: 'a1', count: 1, paused: true })],
+      dispatches: [{ id: 'd0', invoiceId: 'a1', reservedOn: '2027-01-01', status: 'sent' }],
+    });
+    const h = harness(w);
+    await runInvoiceReminders(production, h.deps);
+    expect(h.sent).toHaveLength(0);
+
+    w.invoices[0].paused = false;
+    await runInvoiceReminders(production, h.deps);
+    expect(h.sent).toHaveLength(1);
+    expect(w.invoices[0].count).toBe(2);
+
+    const next = harness(w, { now: '2027-01-28T14:00:00Z' });
+    await runInvoiceReminders(production, next.deps);
+    expect(next.sent).toHaveLength(0);
+    const later = harness(w, { now: '2027-01-29T14:00:00Z' });
+    await runInvoiceReminders(production, later.deps);
+    expect(later.sent).toHaveLength(1);
+  });
+
+  it('AC4 resuming does not shorten the frequency', async () => {
+    const w = world({
+      invoices: [invoice({ id: 'a1', count: 1, paused: true })],
+      dispatches: [{ id: 'd0', invoiceId: 'a1', reservedOn: '2027-01-20', status: 'sent' }],
+    });
+    w.invoices[0].paused = false;
+    const h = harness(w, { now: '2027-01-22T14:00:00Z' });
+    await runInvoiceReminders(production, h.deps);
+    expect(h.sent).toHaveLength(0);
+  });
+
+  it('AC17 and B4 a pause saved before the reservation stops today reminder', async () => {
+    const w = world({ invoices: [invoice({ id: 'a1' })] });
+    const h = harness(w, {
+      renderPdf: async () => {
+        w.invoices[0].paused = true;
+        return Buffer.from('%PDF-1.4');
+      },
+    });
+    await runInvoiceReminders(production, h.deps);
+    expect(h.sent).toHaveLength(0);
+    expect(w.invoices[0].count).toBe(0);
+  });
+
+  it('AC17 and B5 a pause saved after the reservation lets that email go out, counted, and stops the next', async () => {
+    const w = world({ invoices: [invoice({ id: 'a1' })] });
+    w.beforeSend = (id) => {
+      w.invoices.find((i) => i.id === id)!.paused = true;
+    };
+    const h = harness(w);
+    await runInvoiceReminders(production, h.deps);
+    expect(h.sent).toHaveLength(1);
+    expect(w.invoices[0].count).toBe(1);
+
+    const later = harness(w, { now: '2027-01-29T14:00:00Z' });
+    await runInvoiceReminders(production, later.deps);
+    expect(later.sent).toHaveLength(0);
+  });
+
+  it('AC8 AC16 the pause holds when Pro returns', async () => {
+    const w = world({
+      invoices: [invoice({ id: 'a1', paused: true })],
+      subscriptions: { [VALENTINA]: pro({ status: 'canceled' }) },
+    });
+    await runInvoiceReminders(production, harness(w).deps);
+    w.subscriptions[VALENTINA] = pro();
+    const h = harness(w);
+    await runInvoiceReminders(production, h.deps);
+    expect(h.sent).toHaveLength(0);
+  });
+
+  it('I7 a failed send released while paused restores the count and is not retried', async () => {
+    const w = world({ invoices: [invoice({ id: 'a1' })] });
+    w.beforeSend = (id) => {
+      w.invoices.find((i) => i.id === id)!.paused = true;
+    };
+    const h = harness(w, { send: async () => ({ status: 'failed', error: 'boom', code: 'boom' }) });
+    await runInvoiceReminders(production, h.deps);
+    expect(w.invoices[0].count).toBe(0);
+    const again = harness(w);
+    await runInvoiceReminders(production, again.deps);
+    expect(again.sent).toHaveLength(0);
+  });
+});
+

@@ -22,6 +22,7 @@ import { useRevertPayment } from '@/hooks/invoices';
 import { InvoiceStatusBadge } from '@/components/invoices/invoice-status-badge';
 import { MarkAsPaidDialog } from '@/components/invoices/mark-as-paid-dialog';
 import { SendInvoiceDialog } from '@/components/invoices/send-invoice-dialog';
+import { ReminderPauseControl } from '@/components/invoices/reminder-pause-control';
 import { isInvoiceOverdue } from '@/lib/utils/overdue';
 
 // =============================================================================
@@ -212,6 +213,12 @@ export default function InvoiceDetailPage({ params }: InvoiceDetailPageProps) {
           )}
         </div>
       </div>
+
+      <ReminderPauseControl
+        invoiceId={invoice.id}
+        invoiceNumber={invoice.invoice_number}
+        status={isInvoiceOverdue(invoice.status, invoice.due_date) ? 'overdue' : invoice.status}
+      />
 
       {/* PDF Preview Card */}
       <Card>

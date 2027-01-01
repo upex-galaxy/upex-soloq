@@ -277,6 +277,35 @@ export type Database = {
           },
         ]
       }
+      invoice_reminder_pauses: {
+        Row: {
+          created_at: string
+          invoice_id: string
+          note: string | null
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          invoice_id: string
+          note?: string | null
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          invoice_id?: string
+          note?: string | null
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "invoice_reminder_pauses_invoice_id_fkey"
+            columns: ["invoice_id"]
+            isOneToOne: true
+            referencedRelation: "invoices"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       invoices: {
         Row: {
           client_id: string
@@ -592,6 +621,14 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      pause_invoice_reminders: {
+        Args: { p_invoice_id: string; p_note?: string | null }
+        Returns: undefined
+      }
+      resume_invoice_reminders: {
+        Args: { p_invoice_id: string }
+        Returns: boolean
+      }
       reserve_invoice_reminder: {
         Args: { p_invoice_id: string; p_today: string }
         Returns: string

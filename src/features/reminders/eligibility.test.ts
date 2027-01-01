@@ -29,6 +29,7 @@ function input(overrides: Partial<ReminderDecisionInput> = {}): ReminderDecision
       deletedAt: null,
       reminderCount: 0,
       hasActivePayment: false,
+      paused: false,
       clientActive: true,
     },
     lastReminderOn: null,
@@ -223,5 +224,44 @@ describe('settings validity', () => {
     ]) {
       expect(evaluateReminder(input({ settings }))).toEqual({ eligible: false, reason: 'invalid_settings' });
     }
+  });
+});
+
+describe('paused invoice (SQ-62 AC3, AC8, AC10, AC16, AC19)', () => {
+  it('skips a paused invoice even when it is otherwise due', () => {
+    expect(evaluateReminder(withInvoice({ paused: true }))).toEqual({ eligible: false, reason: 'paused' });
+  });
+
+  it('skips a paused invoice that has reached the maximum, and stays paused if the maximum is raised', () => {
+    const atMax = withInvoice({ paused: true, reminderCount: 3 });
+    expect(evaluateReminder(atMax)).toEqual({ eligible: false, reason: 'paused' });
+    const raised = withInvoice(
+      { paused: true, reminderCount: 3 },
+      { settings: { enabled: true, frequencyDays: 7, maxReminders: 4 } }
+    );
+    expect(evaluateReminder(raised)).toEqual({ eligible: false, reason: 'paused' });
+  });
+
+  it('keeps skipping after Pro returns and reminders are turned on again', () => {
+    expect(evaluateReminder(withInvoice({ paused: true }, { subscription: pro(), settings: { enabled: true, frequencyDays: 7, maxReminders: 3 } }))).toEqual({
+      eligible: false,
+      reason: 'paused',
+    });
+  });
+
+  it('sends again once resumed, counting the reminders sent before the pause', () => {
+    expect(evaluateReminder(withInvoice({ paused: false, reminderCount: 1 }, { lastReminderOn: '2027-01-01' }))).toEqual({
+      eligible: true,
+    });
+    expect(evaluateReminder(withInvoice({ paused: false, reminderCount: 3 }, { lastReminderOn: '2027-01-01' }))).toEqual({
+      eligible: false,
+      reason: 'max_reached',
+    });
+  });
+
+  it('still reports the plan reason first when Pro ended', () => {
+    expect(
+      evaluateReminder(withInvoice({ paused: true }, { subscription: pro({ status: 'canceled' }) }))
+    ).toEqual({ eligible: false, reason: 'pro_required' });
   });
 });

@@ -23,6 +23,7 @@ export interface FakeInvoice {
   clientActive: boolean;
   clientEmail: string;
   payment: boolean;
+  paused: boolean;
 }
 
 export interface Dispatch {
@@ -56,6 +57,7 @@ export function invoice(overrides: Partial<FakeInvoice> & { id: string }): FakeI
     clientActive: true,
     clientEmail: `${overrides.id}@client.test`,
     payment: false,
+    paused: false,
     ...overrides,
   };
 }
@@ -141,6 +143,9 @@ function fakeStore(w: World): ReminderStore {
     async invoicesWithActivePayment(ids) {
       return new Set(w.invoices.filter((i) => ids.includes(i.id) && i.payment).map((i) => i.id));
     },
+    async pausedInvoiceIds(ids) {
+      return new Set(w.invoices.filter((i) => ids.includes(i.id) && i.paused).map((i) => i.id));
+    },
     async loadReminderPackage(invoiceId) {
       const i = w.invoices.find((x) => x.id === invoiceId);
       if (!i || !i.clientActive) return null;
@@ -163,7 +168,7 @@ function fakeStore(w: World): ReminderStore {
       const i = w.invoices.find((x) => x.id === invoiceId);
       const s = i && w.settings[i.userId];
       if (!i || !s || s.enabled !== true || !['sent', 'overdue'].includes(i.status)) return null;
-      if (i.dueDate >= today || i.payment || !i.clientActive) return null;
+      if (i.dueDate >= today || i.payment || i.paused || !i.clientActive) return null;
       if (i.count >= (s.maxReminders ?? 3)) return null;
       const last = lastDispatchOn(w, i.id);
       if (dayDiff(today, last ?? i.dueDate) < (s.frequencyDays ?? 7)) return null;

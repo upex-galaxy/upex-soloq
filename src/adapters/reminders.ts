@@ -58,6 +58,7 @@ export interface ReminderStore {
   }) => Promise<OverdueInvoiceRecord[]>;
   lastReminderDates: (invoiceIds: string[]) => Promise<Map<string, string>>;
   invoicesWithActivePayment: (invoiceIds: string[]) => Promise<Set<string>>;
+  pausedInvoiceIds: (invoiceIds: string[]) => Promise<Set<string>>;
   loadReminderPackage: (invoiceId: string) => Promise<ReminderPackage | null>;
   reserve: (input: { invoiceId: string; today: string }) => Promise<string | null>;
   release: (input: { dispatchId: string; error: string }) => Promise<boolean>;
@@ -159,6 +160,15 @@ export function createReminderStore(admin: SupabaseClient<Database> = createAdmi
       const rows = failOnError(
         await admin.from('payments').select('invoice_id').in('invoice_id', invoiceIds).is('deleted_at', null),
         'payments'
+      );
+      return new Set(rows.map((row) => row.invoice_id));
+    },
+
+    async pausedInvoiceIds(invoiceIds) {
+      if (invoiceIds.length === 0) return new Set();
+      const rows = failOnError(
+        await admin.from('invoice_reminder_pauses').select('invoice_id').in('invoice_id', invoiceIds),
+        'pauses'
       );
       return new Set(rows.map((row) => row.invoice_id));
     },

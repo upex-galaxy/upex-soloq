@@ -3,6 +3,8 @@ import {
   NOTE_TOO_LONG_MESSAGE,
   normalizePauseNote,
   resolvePauseView,
+  shouldRenderPauseControl,
+  storedNoteMatches,
   type PauseViewInput,
 } from './invoice-reminder-pause';
 
@@ -64,5 +66,37 @@ describe('normalizePauseNote (AC2, AC18, B6)', () => {
 
   it('rejects a note that is not text', () => {
     expect(normalizePauseNote(42).ok).toBe(false);
+  });
+});
+
+describe('storedNoteMatches (SQ-664)', () => {
+  it('matches equal notes and two missing notes', () => {
+    expect(storedNoteMatches('Nota', 'Nota')).toBe(true);
+    expect(storedNoteMatches(null, null)).toBe(true);
+  });
+
+  it('does not match different notes or a note against none', () => {
+    expect(storedNoteMatches('Segunda nota', 'Primera nota')).toBe(false);
+    expect(storedNoteMatches('Nota', null)).toBe(false);
+    expect(storedNoteMatches(null, 'Nota')).toBe(false);
+  });
+});
+
+describe('shouldRenderPauseControl (SQ-662)', () => {
+  it('keeps the dialog rendered while it is open even when the plan reload leaves nothing to offer', () => {
+    const none = resolvePauseView({ ...base, hasPro: false });
+    expect(none).toEqual({ indicator: false, action: 'none' });
+    expect(shouldRenderPauseControl(none, true)).toBe(true);
+    expect(shouldRenderPauseControl(none, false)).toBe(false);
+  });
+
+  it('keeps it rendered after the invoice is marked as paid while the dialog is open', () => {
+    const paid = resolvePauseView({ ...base, status: 'paid' });
+    expect(shouldRenderPauseControl(paid, true)).toBe(true);
+  });
+
+  it('renders for any visible indicator or action', () => {
+    expect(shouldRenderPauseControl(resolvePauseView(base), false)).toBe(true);
+    expect(shouldRenderPauseControl(resolvePauseView({ ...base, paused: true }), false)).toBe(true);
   });
 });

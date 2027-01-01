@@ -32,6 +32,7 @@ import {
   PAUSED_MESSAGE,
   RESUMED_MESSAGE,
   RESUME_ACTION_LABEL,
+  normalizePauseNote,
   resolvePauseView,
   shouldRenderPauseControl,
 } from '@/lib/invoice-reminder-pause';
@@ -72,6 +73,11 @@ export function ReminderPauseControl({ invoiceId, invoiceNumber, status }: Remin
   };
 
   const confirmPause = async () => {
+    const checked = normalizePauseNote(note);
+    if (!checked.ok) {
+      setError(checked.error);
+      return;
+    }
     setError(null);
     const outcome = await pause.mutateAsync({ invoiceId, note });
     if (outcome.ok) {
@@ -144,9 +150,13 @@ export function ReminderPauseControl({ invoiceId, invoiceNumber, status }: Remin
             <TextareaWithCounter
               id="pause-note"
               maxLength={PAUSE_NOTE_MAX_LENGTH}
+              allowOverflow
               value={note}
               className="field-sizing-fixed min-h-24 resize-y wrap-anywhere"
-              onChange={event => setNote(event.target.value)}
+              onChange={event => {
+                setNote(event.target.value);
+                setError(null);
+              }}
               placeholder="Por ejemplo: cliente de vacaciones hasta el 15/3"
               data-testid="pause-note-input"
             />

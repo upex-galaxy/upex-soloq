@@ -11,3 +11,9 @@
 - `acli jira workitem create --json` prints the parent key before the new one: read the new key with a JQL search before linking it.
 - The repo rejects squash merges although `.agents/project.yaml` declares `feature_merge: squash`: merge with a merge commit until an owner aligns them.
 - Staging has no scheduled cron. A trigger secret stored only as a sensitive host variable leaves nobody able to test: ask for a copy in the local `.env` in the same owner request.
+
+## 2027-01-01 · Defect batches, cloud PR bodies and Aurora notices
+
+- QA files several defects of one feature within seconds and the watcher can deliver them in separate wake-ups: search all Open bugs and defects before briefing, so one worker and one PR cover the same component.
+- Cloud workers still add a tool footer to the PR body although the brief forbids it: read the body and remove it before merging.
+- Aurora's "ended its turn without answering" notice showed up again while the item existed. Promoted to `owner-requests.md`.

@@ -16,6 +16,8 @@ orca orchestration send --to bot:Aurora --type question \
 - Aurora turns the message into an Orca item and answers with its number. Record it in `state.json` `ganks` as `{key, gank: "owner-pending", item, since, note}`.
 - Check `orca bot item list --bot Aurora` first so a request is not opened twice.
 
+- Aurora's notice "ended its turn without answering" can be false: the item usually exists. Read `orca bot item list` before sending the request again.
+
 ## Read the answer
 
 - Read it yourself: `orca bot item show <n>`. The approval is an answer shown as the owner's (Owner), equal to an approval in Slack.
